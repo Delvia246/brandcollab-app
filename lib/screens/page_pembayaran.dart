@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http; // IMPORT BARU
+import 'dart:convert'; // IMPORT BARU
+import 'package:shared_preferences/shared_preferences.dart'; // IMPORT BARU
 import '../utils/app_colors.dart';
 
 class PagePembayaran extends StatefulWidget {
@@ -12,33 +15,124 @@ class _PagePembayaranState extends State<PagePembayaran> {
   // State untuk filter
   String _activeFilter = 'Semua';
 
-  // Data Dummy Pembayaran
-  final List<Map<String, dynamic>> _payments = [
-    {
-      'brand': 'Skintific',
-      'campaign': 'Promo 12.12',
-      'amount': 'Rp 3.500.000',
-      'status': 'Lunas',
-      'date': '12 Nov 2026',
-      'color': AppColors.mintGreen,
-    },
-    {
-      'brand': 'Glow Lab',
-      'campaign': 'Review Serum',
-      'amount': 'Rp 1.750.000',
-      'status': 'Menunggu',
-      'date': 'Sen, 4 Des',
-      'color': AppColors.softYellow,
-    },
-    {
-      'brand': 'Somethinc',
-      'campaign': 'Launching Produk',
-      'amount': 'Rp 2.000.000',
-      'status': 'Belum Ditagih',
-      'date': 'Jum, 8 Des',
-      'color': const Color(0xFFFFD6D6), // Merah muda pudar
-    },
-  ];
+  // --- VARIABEL BARU PENGGANTI DATA DUMMY ---
+  bool _isLoading = true;
+  List<Map<String, dynamic>> _payments = [];
+  
+  // Variabel untuk total pendapatan
+  double _totalPendapatan = 0;
+  double _totalLunas = 0;
+  double _totalPending = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchPayments(); // Panggil data dari API saat halaman dibuka
+  }
+
+  // --- FUNGSI MENGAMBIL DATA DARI DATABASE ---
+  Future<void> _fetchPayments() async {
+    setState(() => _isLoading = true);
+    
+    final prefs = await SharedPreferences.getInstance();
+    int userId = prefs.getInt('user_id') ?? 1;
+
+    try {
+      final response = await http.get(
+        Uri.parse('http://localhost/brandcollab-app/backend/get_deals.php?user_id=$userId')
+      );
+      
+      final data = jsonDecode(response.body);
+
+      if (data['status'] == 'success') {
+        List deals = data['data'];
+        
+        double totalAll = 0;
+        double totalLunas = 0;
+        double totalPending = 0;
+        List<Map<String, dynamic>> fetchedPayments = [];
+
+        for (var item in deals) {
+          // Parse teks nominal (misal: "Rp 1,5 Jt" atau "Rp 1.500.000" menjadi angka)
+          String rawAmount = item['payment_amount']?.toString() ?? 'Rp 0';
+          double amount = _parseRupiah(rawAmount);
+          
+          String status = item['payment_status']?.toString() ?? 'Menunggu';
+
+          // Hitung total
+          totalAll += amount;
+          if (status == 'Lunas') {
+            totalLunas += amount;
+          } else if (status == 'Menunggu') {
+            totalPending += amount;
+          }
+
+          // Tentukan warna berdasarkan status
+          Color statusColor = AppColors.softYellow; // Default Menunggu
+          if (status == 'Lunas') statusColor = AppColors.mintGreen;
+          if (status == 'Belum Ditagih') statusColor = const Color(0xFFFFD6D6);
+
+          // Masukkan ke format yang diminta UI aslimu
+          fetchedPayments.add({
+            'brand': item['brand_name'],
+            'campaign': item['campaign_name'],
+            'amount': rawAmount,
+            'status': status,
+            'date': item['deadline'] ?? '-',
+            'color': statusColor,
+          });
+        }
+
+        setState(() {
+          _payments = fetchedPayments;
+          _totalPendapatan = totalAll;
+          _totalLunas = totalLunas;
+          _totalPending = totalPending;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() => _isLoading = false);
+      print("Error fetch pembayaran: $e");
+    }
+  }
+
+  // --- FUNGSI PINTAR UNTUK MEMBACA NOMINAL UANG ---
+  double _parseRupiah(String amountStr) {
+    if (amountStr.isEmpty) return 0;
+    
+    // Bersihkan teks
+    String cleaned = amountStr.toLowerCase().replaceAll('rp', '').replaceAll(' ', '').replaceAll('.', '').replaceAll(',', '.');
+    
+    double multiplier = 1;
+    if (cleaned.contains('jt')) {
+      multiplier = 1000000;
+      cleaned = cleaned.replaceAll('jt', '');
+    } else if (cleaned.contains('k')) {
+      multiplier = 1000;
+      cleaned = cleaned.replaceAll('k', '');
+    }
+    
+    double val = double.tryParse(cleaned) ?? 0;
+    return val * multiplier;
+  }
+
+  // --- FUNGSI UNTUK FORMAT KEMBALI KE RUPIAH ---
+  String _formatRupiah(double number) {
+    if (number == 0) return 'Rp 0';
+    String str = number.toInt().toString();
+    String result = '';
+    int count = 0;
+    for (int i = str.length - 1; i >= 0; i--) {
+      result = str[i] + result;
+      count++;
+      if (count == 3 && i != 0) {
+        result = '.' + result;
+        count = 0;
+      }
+    }
+    return 'Rp $result';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +155,7 @@ class _PagePembayaranState extends State<PagePembayaran> {
         actions: [
           IconButton(
             icon: const Icon(Icons.history, color: AppColors.textPrimary),
-            onPressed: () {},
+            onPressed: () {}, // Bisa ditambahkan fitur refresh di sini nanti
           )
         ],
       ),
@@ -97,17 +191,20 @@ class _PagePembayaranState extends State<PagePembayaran> {
                 children: [
                   const Text('Total Pendapatan', style: TextStyle(color: Colors.white70, fontSize: 14)),
                   const SizedBox(height: 8),
-                  const Text('Rp 5.250.000', style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
+                  // MENGGUNAKAN DATA DINAMIS
+                  Text(_formatRupiah(_totalPendapatan), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 16),
                   Row(
                     children: [
                       const Icon(Icons.check_circle, color: AppColors.mintGreen, size: 16),
                       const SizedBox(width: 6),
-                      const Text('Rp 3.500.000 Lunas', style: TextStyle(color: Colors.white, fontSize: 12)),
+                      // MENGGUNAKAN DATA DINAMIS
+                      Text('${_formatRupiah(_totalLunas)} Lunas', style: const TextStyle(color: Colors.white, fontSize: 12)),
                       const SizedBox(width: 16),
                       const Icon(Icons.schedule, color: AppColors.softYellow, size: 16),
                       const SizedBox(width: 6),
-                      const Text('Rp 1.750.000 Pending', style: TextStyle(color: Colors.white, fontSize: 12)),
+                      // MENGGUNAKAN DATA DINAMIS
+                      Text('${_formatRupiah(_totalPending)} Pending', style: const TextStyle(color: Colors.white, fontSize: 12)),
                     ],
                   )
                 ],
@@ -133,7 +230,15 @@ class _PagePembayaranState extends State<PagePembayaran> {
             const Text('Riwayat Tagihan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
             const SizedBox(height: 16),
             
-            if (filteredPayments.isEmpty)
+            // LOADING & EMPTY STATE
+            if (_isLoading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(40.0),
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                ),
+              )
+            else if (filteredPayments.isEmpty)
               const Center(
                 child: Padding(
                   padding: EdgeInsets.all(40.0),
@@ -141,7 +246,6 @@ class _PagePembayaranState extends State<PagePembayaran> {
                 ),
               )
             else
-              // PERBAIKAN: Hapus .toList() di sini
               ...filteredPayments.map((pay) => _buildPaymentCard(pay)),
           ],
         ),

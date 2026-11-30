@@ -5,11 +5,9 @@ header("Content-Type: application/json; charset=UTF-8");
 header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
 
-// Jika Chrome mengirim request OPTIONS (pengetukan pintu), langsung izinkan
 if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
     exit(0);
 }
-// -----------------------------
 
 $host = "localhost";
 $user = "root"; 
@@ -28,11 +26,15 @@ if (!empty($data->email) && !empty($data->password)) {
     $email = $data->email;
     $password = $data->password;
 
-    $query = "SELECT * FROM users WHERE email = '$email'";
-    $result = $koneksi->query($query);
+    // PERBAIKAN: Menggunakan Prepared Statement agar lebih aman
+    $stmt = $koneksi->prepare("SELECT * FROM users WHERE email = ?");
+    $stmt->bind_param("s", $email);
+    $stmt->execute();
+    $result = $stmt->get_result();
 
     if ($result->num_rows > 0) {
         $row = $result->fetch_assoc();
+        // Catatan: Untuk production, password harus di-hash. Untuk saat ini kita biarkan dulu.
         if ($password == $row['password']) {
             echo json_encode([
                 "status" => "success",
@@ -40,7 +42,7 @@ if (!empty($data->email) && !empty($data->password)) {
                 "user" => [
                     "id" => $row['id'], 
                     "nama" => $row['nama_lengkap'],
-                    "username" => $row['username'] // TAMBAHAN: Agar username terbaca di Flutter
+                    "username" => $row['username']
                 ]
             ]);
         } else {
@@ -49,7 +51,9 @@ if (!empty($data->email) && !empty($data->password)) {
     } else {
         echo json_encode(["status" => "error", "message" => "Email tidak terdaftar"]);
     }
+    $stmt->close();
 } else {
     echo json_encode(["status" => "error", "message" => "Data tidak lengkap"]);
 }
+$koneksi->close();
 ?>

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http; // IMPORT BARU
+import 'dart:convert'; // IMPORT BARU
+import 'package:shared_preferences/shared_preferences.dart'; // IMPORT BARU
 import '../utils/app_colors.dart';
 
 class PageKalender extends StatefulWidget {
@@ -13,41 +16,91 @@ class _PageKalenderState extends State<PageKalender> {
   DateTime _selectedDate = DateTime.now();
   DateTime _currentMonth = DateTime.now();
 
-  // Data Dummy Jadwal (Nanti diganti database)
-  final List<Map<String, dynamic>> _events = [
-    {
-      'date': DateTime.now(),
-      'title': 'Upload Draft TikTok Glow Lab',
-      'time': '18.00',
-      'type': 'Deadline',
-      'color': AppColors.primary,
-      'brand': 'Glow Lab'
-    },
-    {
-      'date': DateTime.now(),
-      'title': 'Posting Feed Instagram Somethinc',
-      'time': '12.00',
-      'type': 'Posting',
-      'color': AppColors.softYellow,
-      'brand': 'Somethinc'
-    },
-    {
-      'date': DateTime.now().add(const Duration(days: 2)),
-      'title': 'Pelunasan Fee Skintific',
-      'time': '10.00',
-      'type': 'Pembayaran',
-      'color': AppColors.mintGreen,
-      'brand': 'Skintific'
-    },
-    {
-      'date': DateTime.now().add(const Duration(days: 5)),
-      'title': 'Revisi Video Raja Sepatu',
-      'time': '14.00',
-      'type': 'Deadline',
-      'color': AppColors.primary,
-      'brand': 'Raja Sepatu'
-    },
-  ];
+  // --- STATE BARU UNTUK DATA DATABASE ---
+  bool _isLoading = true;
+  List<Map<String, dynamic>> _events = []; 
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchCalendarData(); // Panggil data dari API
+  }
+
+  // --- FUNGSI MENGAMBIL DATA DARI DATABASE ---
+  Future<void> _fetchCalendarData() async {
+    setState(() => _isLoading = true);
+    
+    final prefs = await SharedPreferences.getInstance();
+    int userId = prefs.getInt('user_id') ?? 1;
+
+    try {
+      final response = await http.get(
+        Uri.parse('http://localhost/brandcollab-app/backend/get_deals.php?user_id=$userId')
+      );
+      
+      final data = jsonDecode(response.body);
+
+      if (data['status'] == 'success') {
+        List deals = data['data'];
+        List<Map<String, dynamic>> fetchedEvents = [];
+
+        for (var deal in deals) {
+          // Abaikan yang diarsipkan
+          if (deal['is_archived'].toString() == '1') continue;
+
+          // Gunakan "Fungsi Ajaib" untuk membaca teks deadline menjadi tanggal
+          DateTime? parsedDate = _parseDeadlineToDate(deal['deadline']?.toString() ?? '');
+
+          // Jika tanggal berhasil dibaca, masukkan ke list
+          if (parsedDate != null) {
+            fetchedEvents.add({
+              'date': parsedDate,
+              'title': '${deal['campaign_name']} (${deal['brand_name']})',
+              'time': '18.00', // Dummy time karena DB belum ada jam
+              'type': 'Deadline',
+              'color': deal['status'] == 'Selesai' ? AppColors.mintGreen : AppColors.primary,
+              'brand': deal['brand_name']
+            });
+          }
+        }
+
+        setState(() {
+          _events = fetchedEvents;
+          _isLoading = false;
+        });
+      } else {
+        setState(() => _isLoading = false);
+      }
+    } catch (e) {
+      setState(() => _isLoading = false);
+      print("Error fetch calendar: $e");
+    }
+  }
+
+  // --- FUNGSI AJAIB: MENGUBAH TEKS MENJADI TANGGAL ---
+  DateTime? _parseDeadlineToDate(String text) {
+    if (text.isEmpty || text.toLowerCase().contains('tanpa')) return null;
+
+    // Cari pola seperti "20 Nov" atau "4 Des"
+    RegExp regExp = RegExp(r'(\d+)\s*(Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)', caseSensitive: false);
+    var match = regExp.firstMatch(text);
+
+    if (match != null) {
+      int day = int.parse(match.group(1)!);
+      String monthStr = match.group(2)!.toLowerCase();
+      
+      Map<String, int> months = {
+        'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'mei': 5, 'jun': 6,
+        'jul': 7, 'agu': 8, 'sep': 9, 'okt': 10, 'nov': 11, 'des': 12
+      };
+      
+      int month = months[monthStr] ?? DateTime.now().month;
+      
+      // Asumsi tahun berjalan
+      return DateTime(DateTime.now().year, month, day);
+    }
+    return null; // Jika format tidak dikenali
+  }
 
   // Fungsi untuk mengecek apakah suatu tanggal punya event
   bool _hasEvent(DateTime date) {
@@ -108,6 +161,13 @@ class _PageKalenderState extends State<PageKalender> {
         backgroundColor: AppColors.background,
         elevation: 0,
         centerTitle: true,
+        actions: [
+          // TOMBOL REFRESH TAMBAHAN
+          IconButton(
+            icon: const Icon(Icons.refresh, color: AppColors.textPrimary),
+            onPressed: _fetchCalendarData,
+          )
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(left: 20, right: 20, bottom: 120), // Spasi bawah untuk navbar
@@ -169,7 +229,7 @@ class _PageKalenderState extends State<PageKalender> {
                 const SizedBox(width: 16),
                 _buildLegend(AppColors.softYellow, 'Posting'),
                 const SizedBox(width: 16),
-                _buildLegend(AppColors.mintGreen, 'Pembayaran'),
+                _buildLegend(AppColors.mintGreen, 'Selesai'),
               ],
             ),
 
@@ -190,8 +250,15 @@ class _PageKalenderState extends State<PageKalender> {
             ),
             const SizedBox(height: 16),
 
-            // --- LIST JADWAL ---
-            if (selectedEvents.isEmpty)
+            // --- LIST JADWAL / LOADING ---
+            if (_isLoading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(40.0),
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                ),
+              )
+            else if (selectedEvents.isEmpty)
               Center(
                 child: Padding(
                   padding: const EdgeInsets.all(20.0),
@@ -205,7 +272,6 @@ class _PageKalenderState extends State<PageKalender> {
                 ),
               )
             else
-              // PERBAIKAN: Hapus .toList() di sini
               ...selectedEvents.map((event) => _buildEventCard(event)),
           ],
         ),
@@ -218,8 +284,6 @@ class _PageKalenderState extends State<PageKalender> {
     int daysInMonth = _getDaysInMonth(_currentMonth);
     int firstWeekday = _getFirstWeekday(_currentMonth);
     
-    // Tambahkan offset jika bulan tidak mulai di hari Senin
-    // (Di Dart, Senin = 1, Minggu = 7)
     int emptyCells = firstWeekday - 1; 
 
     return GridView.builder(
@@ -233,7 +297,7 @@ class _PageKalenderState extends State<PageKalender> {
       itemCount: daysInMonth + emptyCells,
       itemBuilder: (context, index) {
         if (index < emptyCells) {
-          return const SizedBox(); // Sel kosong sebelum tanggal 1
+          return const SizedBox(); 
         }
         
         int day = index - emptyCells + 1;
@@ -245,7 +309,7 @@ class _PageKalenderState extends State<PageKalender> {
         return GestureDetector(
           onTap: () {
             setState(() {
-              _selectedDate = date; // Ubah tanggal terpilih
+              _selectedDate = date; 
             });
           },
           child: Container(
@@ -264,7 +328,6 @@ class _PageKalenderState extends State<PageKalender> {
                     fontSize: 14,
                   ),
                 ),
-                // Dot indikator event
                 if (hasEvent && !isSelected)
                   Positioned(
                     bottom: 6,
@@ -304,7 +367,6 @@ class _PageKalenderState extends State<PageKalender> {
       ),
       child: Row(
         children: [
-          // Warna Indikator Kiri
           Container(
             width: 4,
             height: 50,
@@ -315,7 +377,6 @@ class _PageKalenderState extends State<PageKalender> {
           ),
           const SizedBox(width: 16),
           
-          // Info Jadwal
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -336,7 +397,6 @@ class _PageKalenderState extends State<PageKalender> {
             ),
           ),
           
-          // Badge Tipe
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(

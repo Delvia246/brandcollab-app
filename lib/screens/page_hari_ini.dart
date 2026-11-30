@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http; // IMPORT UNTUK API
+import 'dart:convert'; // IMPORT UNTUK JSON
+import 'package:shared_preferences/shared_preferences.dart'; // IMPORT UNTUK SESI LOGIN
 import '../utils/app_colors.dart';
 import 'notifikasi_screen.dart'; 
 import 'detail_kerja_sama.dart'; 
 import '../models/kerja_sama_model.dart'; 
 import 'add_deal_wizard.dart'; 
-// BARIS import 'page_pembayaran.dart'; SUDAH DIHAPUS
 
 class PageHariIni extends StatefulWidget {
-  // TAMBAHAN: Menerima data nama dari halaman login
   final String namaUser;
 
   const PageHariIni({super.key, required this.namaUser});
@@ -18,6 +19,60 @@ class PageHariIni extends StatefulWidget {
 
 class _PageHariIniState extends State<PageHariIni> {
   bool _isUploading = false;
+  
+  // --- VARIABEL BARU UNTUK DATA DINAMIS ---
+  int _activeDealsCount = 0;
+  int _deadlineCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Panggil API saat halaman pertama kali dibuka
+    _fetchDashboardData(); 
+  }
+
+  // --- FUNGSI BARU UNTUK MENGAMBIL DATA DARI DATABASE ---
+  Future<void> _fetchDashboardData() async {
+    final prefs = await SharedPreferences.getInstance();
+    int userId = prefs.getInt('user_id') ?? 1; // Ambil ID user yang login
+
+    try {
+      // Pastikan URL ini sesuai (Gunakan 10.0.2.2 jika pakai Emulator Android)
+      final response = await http.get(
+        Uri.parse('http://localhost/brandcollab-app/backend/get_deals.php?user_id=$userId')
+      );
+      
+      final data = jsonDecode(response.body);
+
+      if (data['status'] == 'success') {
+        List deals = data['data'];
+        int active = 0;
+        int deadlines = 0;
+
+        for (var deal in deals) {
+          // PENGAMAN: Konversi ke string agar aman dari perbedaan tipe data JSON
+          String statusDeal = deal['status']?.toString() ?? '';
+          String isArchived = deal['is_archived']?.toString() ?? '0';
+
+          // Hitung yang statusnya bukan Selesai dan tidak diarsipkan
+          if (statusDeal != 'Selesai' && isArchived != '1') {
+            active++;
+            // Untuk simplifikasi, anggap semua yang aktif punya deadline minggu ini
+            deadlines++; 
+          }
+        }
+
+        if (mounted) {
+          setState(() {
+            _activeDealsCount = active;
+            _deadlineCount = deadlines;
+          });
+        }
+      }
+    } catch (e) {
+      print("Error fetch dashboard: $e");
+    }
+  }
 
   String _getGreeting() {
     var hour = DateTime.now().hour;
@@ -27,8 +82,9 @@ class _PageHariIniState extends State<PageHariIni> {
     return 'Selamat Malam';
   }
 
+  // --- PERUBAHAN: Fungsi Refresh sekarang benar-benar mengambil data dari API ---
   Future<void> _handleRefresh() async {
-    await Future.delayed(const Duration(seconds: 1));
+    await _fetchDashboardData(); 
     if (mounted) {
       _showSuccessMsg('Data berhasil diperbarui!');
     }
@@ -54,7 +110,6 @@ class _PageHariIniState extends State<PageHariIni> {
     }
   }
 
-  // --- FITUR BARU: DIALOG TAMBAH TASK ---
   void _showAddTaskDialog() {
     showDialog(
       context: context,
@@ -106,22 +161,23 @@ class _PageHariIniState extends State<PageHariIni> {
               ),
               const SizedBox(height: 20),
               
-              // FITUR: Membuka Wizard Tambah Kerja Sama
               _buildBottomSheetItem(Icons.handshake, 'Tambah Kerja Sama', () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const AddDealWizard()));
+                // --- PERUBAHAN: Refresh dashboard setelah tambah kerja sama ---
+                Navigator.push(context, MaterialPageRoute(builder: (context) => const AddDealWizard())).then((value) {
+                  if (value == true) {
+                    _fetchDashboardData(); // Angka akan otomatis update
+                  }
+                });
               }),
               
-              // FITUR: Membuka Dialog Tambah Task
               _buildBottomSheetItem(Icons.task_alt, 'Tambah Task', () {
                 Navigator.pop(context);
-                _showAddTaskDialog(); // Panggil dialog
+                _showAddTaskDialog(); 
               }),
               
-              // FITUR: Membuka halaman Pembayaran
               _buildBottomSheetItem(Icons.payments, 'Metode pembayaran', () {
                 Navigator.pop(context);
-                // Navigasi ke halaman pembayaran (Index 3 di bottom nav)
                 _showSuccessMsg('Silakan cek menu Pembayaran di navigasi bawah.');
               }),
               
@@ -183,7 +239,6 @@ class _PageHariIniState extends State<PageHariIni> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // --- PERUBAHAN: Menggunakan widget.namaUser ---
                         Text('${_getGreeting()}, ${widget.namaUser}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
                         Text('Semua collab aman, siap gas!', style: TextStyle(fontSize: 12, color: AppColors.textSecondary.withValues(alpha: 0.8))),
                       ],
@@ -246,11 +301,12 @@ class _PageHariIniState extends State<PageHariIni> {
                 ),
                 const SizedBox(height: 24),
 
+                // --- PERUBAHAN: Angka '6' dan '8' diganti dengan variabel dinamis ---
                 Row(
                   children: [
-                    Expanded(child: _buildStatCard('6', 'Kerja Sama Aktif', Icons.folder)),
+                    Expanded(child: _buildStatCard(_activeDealsCount.toString(), 'Kerja Sama Aktif', Icons.folder)),
                     const SizedBox(width: 16),
-                    Expanded(child: _buildStatCard('8', 'Deadline minggu ini', Icons.calendar_month)),
+                    Expanded(child: _buildStatCard(_deadlineCount.toString(), 'Deadline minggu ini', Icons.calendar_month)),
                   ],
                 ),
                 const SizedBox(height: 24),

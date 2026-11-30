@@ -68,12 +68,14 @@ class _LoginScreenState extends State<LoginScreen> {
           // TANGKAP DATA DARI DATABASE
           String namaUser = data['user']['nama'] ?? 'Kreator';
           String usernameUser = data['user']['username'] ?? 'user';
+          int userId = data['user']['id'];
           
           // --- SIMPAN DATA KE MEMORI HP (SHARED PREFERENCES) ---
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('user_nama', namaUser);
           await prefs.setString('user_username', usernameUser);
           await prefs.setBool('is_logged_in', true);
+          await prefs.setInt('user_id', userId);
           // ------------------------------------------------------
 
           // KIRIM KE HALAMAN UTAMA
