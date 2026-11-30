@@ -1,7 +1,19 @@
 <?php
+// --- PERBAIKAN CORS DIMULAI DI SINI ---
+// Izinkan akses dari mana saja (untuk development)
 header("Access-Control-Allow-Origin: *");
+// Izinkan metode POST, GET, dan OPTIONS
+header("Access-Control-Allow-Methods: POST, GET, OPTIONS, PUT, DELETE");
+// Izinkan header Content-Type
+header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
 header("Content-Type: application/json; charset=UTF-8");
-header("Access-Control-Allow-Methods: POST");
+
+// Tangani preflight request (OPTIONS) yang dikirim browser sebelum POST
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit();
+}
+// --- PERBAIKAN CORS SELESAI ---
 
 // Pastikan file koneksi.php kamu sudah benar
 include 'koneksi.php'; 
