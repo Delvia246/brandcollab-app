@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http; 
 import 'dart:convert'; 
+import 'package:shared_preferences/shared_preferences.dart'; // IMPORT BARU
 import '../utils/app_colors.dart';
 import 'register_screen.dart';
 import 'main_navigation.dart';
@@ -60,7 +61,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
       final data = jsonDecode(response.body);
 
-      // --- BAGIAN INI YANG KITA UBAH ---
       if (data['status'] == 'success') {
         if (mounted) {
           setState(() => _isLoading = false);
@@ -69,6 +69,13 @@ class _LoginScreenState extends State<LoginScreen> {
           String namaUser = data['user']['nama'] ?? 'Kreator';
           String usernameUser = data['user']['username'] ?? 'user';
           
+          // --- SIMPAN DATA KE MEMORI HP (SHARED PREFERENCES) ---
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('user_nama', namaUser);
+          await prefs.setString('user_username', usernameUser);
+          await prefs.setBool('is_logged_in', true);
+          // ------------------------------------------------------
+
           // KIRIM KE HALAMAN UTAMA
           Navigator.pushReplacement(
             context, 

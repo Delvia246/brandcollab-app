@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // <-- TAMBAHKAN IMPORT INI
 import '../utils/app_colors.dart';
 import 'login_screen.dart';
 import 'edit_profile_screen.dart';
@@ -6,8 +7,8 @@ import 'info_pembayaran_screen.dart';
 import 'pengaturan_notifikasi_screen.dart';
 import 'bantuan_screen.dart';
 
-class PageProfil extends StatelessWidget {
-  // TAMBAHAN: Menerima data dari MainNavigation
+// --- UBAH DARI STATELESS MENJADI STATEFUL ---
+class PageProfil extends StatefulWidget {
   final String namaUser;
   final String usernameUser;
 
@@ -16,6 +17,34 @@ class PageProfil extends StatelessWidget {
     required this.namaUser, 
     required this.usernameUser
   });
+
+  @override
+  State<PageProfil> createState() => _PageProfilState();
+}
+
+class _PageProfilState extends State<PageProfil> {
+  // State untuk menampung data yang akan ditampilkan
+  String _namaTampil = '';
+  String _usernameTampil = '';
+
+  @override
+  void initState() {
+    super.initState();
+    // Set pertama kali dari data yang dikirim login
+    _namaTampil = widget.namaUser;
+    _usernameTampil = widget.usernameUser;
+    // Lalu coba ambil dari memori HP (jika ada update atau aplikasi baru dibuka)
+    _loadDataDariMemori();
+  }
+
+  // Fungsi untuk mengambil data dari SharedPreferences
+  Future<void> _loadDataDariMemori() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _namaTampil = prefs.getString('user_nama') ?? widget.namaUser;
+      _usernameTampil = prefs.getString('user_username') ?? widget.usernameUser;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,9 +86,9 @@ class PageProfil extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   
-                  // --- PERUBAHAN: Menggunakan variabel dari database ---
-                  Text(namaUser, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-                  Text('@$usernameUser', style: const TextStyle(fontSize: 14, color: AppColors.textSecondary)),
+                  // --- GUNAKAN VARIABEL DARI STATE ---
+                  Text(_namaTampil, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                  Text('@$_usernameTampil', style: const TextStyle(fontSize: 14, color: AppColors.textSecondary)),
                 ],
               ),
             ),
@@ -99,12 +128,18 @@ class PageProfil extends StatelessWidget {
             Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () {
-                  Navigator.pushAndRemoveUntil(
-                    context,
-                    MaterialPageRoute(builder: (context) => const LoginScreen()),
-                    (route) => false,
-                  );
+                onTap: () async {
+                  // Hapus memori login saat logout
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.clear(); 
+
+                  if (context.mounted) {
+                    Navigator.pushAndRemoveUntil(
+                      context,
+                      MaterialPageRoute(builder: (context) => const LoginScreen()),
+                      (route) => false,
+                    );
+                  }
                 },
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
