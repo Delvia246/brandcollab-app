@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http; // <-- TAMBAHKAN INI
+import 'dart:convert'; // <-- TAMBAHKAN INI
 import '../utils/app_colors.dart';
 
 class AddDealWizard extends StatefulWidget {
@@ -10,21 +12,93 @@ class AddDealWizard extends StatefulWidget {
 
 class _AddDealWizardState extends State<AddDealWizard> {
   int _currentStep = 0;
+  bool _isSaving = false; // <-- TAMBAHKAN INI untuk indikator loading
 
   // Controllers untuk menyimpan data sementara
   final _brandController = TextEditingController();
   final _campaignController = TextEditingController();
   final _feeController = TextEditingController();
+  
+  // <-- TAMBAHKAN CONTROLLER BARU INI agar teksnya bisa dibaca -->
+  final _briefLinkController = TextEditingController();
+  final _datePostingController = TextEditingController();
+  final _paymentTermController = TextEditingController();
 
-  void _nextStep() {
+  @override
+  void dispose() {
+    _brandController.dispose();
+    _campaignController.dispose();
+    _feeController.dispose();
+    _briefLinkController.dispose();
+    _datePostingController.dispose();
+    _paymentTermController.dispose();
+    super.dispose();
+  }
+
+  // <-- UBAH FUNGSI INI MENJADI ASYNC -->
+  Future<void> _nextStep() async {
     if (_currentStep < 5) {
       setState(() => _currentStep++);
     } else {
-      // Jika di step terakhir, simpan data
-      Navigator.pop(context);
+      // Jika di step terakhir, panggil fungsi simpan ke database
+      await _simpanKeDatabase();
+    }
+  }
+
+  // <-- FUNGSI BARU UNTUK SIMPAN KE DATABASE -->
+  Future<void> _simpanKeDatabase() async {
+    // 1. Validasi input minimal
+    if (_brandController.text.isEmpty || _campaignController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kerja Sama Berhasil Ditambahkan!'), backgroundColor: AppColors.mintGreen),
+        const SnackBar(content: Text('Nama Brand dan Campaign wajib diisi!'), backgroundColor: Colors.red),
       );
+      return;
+    }
+
+    setState(() => _isSaving = true);
+
+    try {
+      // 2. Tembak API PHP
+      final response = await http.post(
+        // Pastikan URL ini sesuai dengan folder backend-mu
+        Uri.parse('http://localhost/brandcollab-app/backend/add_deal.php'),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "brand_name": _brandController.text,
+          "campaign_name": _campaignController.text,
+          "platform": "TikTok", // Default sementara
+          // Jika fee kosong, isi Rp 0
+          "payment_amount": _feeController.text.isNotEmpty ? "Rp ${_feeController.text}" : "Rp 0",
+          // Jika deadline kosong, isi Tanpa Deadline
+          "deadline": _datePostingController.text.isNotEmpty ? _datePostingController.text : "Tanpa Deadline",
+        }),
+      );
+
+      final data = jsonDecode(response.body);
+
+      if (data['status'] == 'success') {
+        if (mounted) {
+          // 3. Jika sukses, kembali ke halaman sebelumnya dan kirim nilai 'true'
+          Navigator.pop(context, true); 
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Kerja Sama Berhasil Ditambahkan!'), backgroundColor: AppColors.mintGreen),
+          );
+        }
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -95,7 +169,7 @@ class _AddDealWizardState extends State<AddDealWizard> {
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: _currentStep == 0 ? _cancel : () => setState(() => _currentStep--),
+                    onPressed: _currentStep == 0 || _isSaving ? _cancel : () => setState(() => _currentStep--),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       side: const BorderSide(color: AppColors.primary),
@@ -107,13 +181,16 @@ class _AddDealWizardState extends State<AddDealWizard> {
                 const SizedBox(width: 16),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: _nextStep,
+                    onPressed: _isSaving ? null : _nextStep, // <-- Matikan tombol saat loading
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: Text(_currentStep == 5 ? 'Simpan' : 'Lanjut', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    // Tampilkan loading jika sedang menyimpan
+                    child: _isSaving 
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : Text(_currentStep == 5 ? 'Simpan' : 'Lanjut', style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],
@@ -167,7 +244,8 @@ class _AddDealWizardState extends State<AddDealWizard> {
             _buildTitle('Brief & Deliverables'),
             _buildSubtitle('Apa saja yang diminta brand?'),
             const SizedBox(height: 20),
-            _buildTextField('Link Brief (Google Docs)', TextEditingController(), Icons.link),
+            // <-- Gunakan Controller yang baru dibuat -->
+            _buildTextField('Link Brief (Google Docs)', _briefLinkController, Icons.link), 
             const SizedBox(height: 16),
             _buildTextField('Catatan Tambahan', TextEditingController(), Icons.note),
           ],
@@ -194,7 +272,8 @@ class _AddDealWizardState extends State<AddDealWizard> {
             _buildTitle('Jadwal Pengerjaan'),
             _buildSubtitle('Kapan deadline dan tanggal postingnya?'),
             const SizedBox(height: 20),
-            _buildTextField('Tanggal Posting', TextEditingController(), Icons.calendar_month),
+            // <-- Gunakan Controller yang baru dibuat untuk Deadline -->
+            _buildTextField('Tanggal Posting / Deadline', _datePostingController, Icons.calendar_month),
             const SizedBox(height: 16),
             _buildTextField('Tanggal Laporan', TextEditingController(), Icons.insert_chart),
           ],
@@ -206,7 +285,8 @@ class _AddDealWizardState extends State<AddDealWizard> {
             _buildTitle('Sistem Pembayaran'),
             _buildSubtitle('Bagaimana sistem pembayarannya?'),
             const SizedBox(height: 20),
-            _buildTextField('Termin Pembayaran (Cth: DP 50%)', TextEditingController(), Icons.payments),
+            // <-- Gunakan Controller yang baru dibuat -->
+            _buildTextField('Termin Pembayaran (Cth: DP 50%)', _paymentTermController, Icons.payments),
             const SizedBox(height: 16),
             _buildTextField('Metode (Transfer Bank / E-Wallet)', TextEditingController(), Icons.account_balance),
           ],
