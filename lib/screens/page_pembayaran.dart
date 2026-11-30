@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http; // IMPORT BARU
-import 'dart:convert'; // IMPORT BARU
-import 'package:shared_preferences/shared_preferences.dart'; // IMPORT BARU
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart'; // <-- IMPORT BARU UNTUK MIDTRANS
 import '../utils/app_colors.dart';
 
 class PagePembayaran extends StatefulWidget {
@@ -12,14 +13,11 @@ class PagePembayaran extends StatefulWidget {
 }
 
 class _PagePembayaranState extends State<PagePembayaran> {
-  // State untuk filter
   String _activeFilter = 'Semua';
 
-  // --- VARIABEL BARU PENGGANTI DATA DUMMY ---
   bool _isLoading = true;
   List<Map<String, dynamic>> _payments = [];
   
-  // Variabel untuk total pendapatan
   double _totalPendapatan = 0;
   double _totalLunas = 0;
   double _totalPending = 0;
@@ -27,10 +25,9 @@ class _PagePembayaranState extends State<PagePembayaran> {
   @override
   void initState() {
     super.initState();
-    _fetchPayments(); // Panggil data dari API saat halaman dibuka
+    _fetchPayments(); 
   }
 
-  // --- FUNGSI MENGAMBIL DATA DARI DATABASE ---
   Future<void> _fetchPayments() async {
     setState(() => _isLoading = true);
     
@@ -53,13 +50,11 @@ class _PagePembayaranState extends State<PagePembayaran> {
         List<Map<String, dynamic>> fetchedPayments = [];
 
         for (var item in deals) {
-          // Parse teks nominal (misal: "Rp 1,5 Jt" atau "Rp 1.500.000" menjadi angka)
           String rawAmount = item['payment_amount']?.toString() ?? 'Rp 0';
           double amount = _parseRupiah(rawAmount);
           
           String status = item['payment_status']?.toString() ?? 'Menunggu';
 
-          // Hitung total
           totalAll += amount;
           if (status == 'Lunas') {
             totalLunas += amount;
@@ -67,12 +62,10 @@ class _PagePembayaranState extends State<PagePembayaran> {
             totalPending += amount;
           }
 
-          // Tentukan warna berdasarkan status
-          Color statusColor = AppColors.softYellow; // Default Menunggu
+          Color statusColor = AppColors.softYellow; 
           if (status == 'Lunas') statusColor = AppColors.mintGreen;
           if (status == 'Belum Ditagih') statusColor = const Color(0xFFFFD6D6);
 
-          // Masukkan ke format yang diminta UI aslimu
           fetchedPayments.add({
             'brand': item['brand_name'],
             'campaign': item['campaign_name'],
@@ -97,13 +90,9 @@ class _PagePembayaranState extends State<PagePembayaran> {
     }
   }
 
-  // --- FUNGSI PINTAR UNTUK MEMBACA NOMINAL UANG ---
   double _parseRupiah(String amountStr) {
     if (amountStr.isEmpty) return 0;
-    
-    // Bersihkan teks
     String cleaned = amountStr.toLowerCase().replaceAll('rp', '').replaceAll(' ', '').replaceAll('.', '').replaceAll(',', '.');
-    
     double multiplier = 1;
     if (cleaned.contains('jt')) {
       multiplier = 1000000;
@@ -112,12 +101,10 @@ class _PagePembayaranState extends State<PagePembayaran> {
       multiplier = 1000;
       cleaned = cleaned.replaceAll('k', '');
     }
-    
     double val = double.tryParse(cleaned) ?? 0;
     return val * multiplier;
   }
 
-  // --- FUNGSI UNTUK FORMAT KEMBALI KE RUPIAH ---
   String _formatRupiah(double number) {
     if (number == 0) return 'Rp 0';
     String str = number.toInt().toString();
@@ -134,9 +121,52 @@ class _PagePembayaranState extends State<PagePembayaran> {
     return 'Rp $result';
   }
 
+  // --- FUNGSI BARU: MEMICU MIDTRANS ---
+  Future<void> _bayarMidtrans(String brandName, double amount) async {
+    String orderId = "ORDER-${DateTime.now().millisecondsSinceEpoch}";
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Memproses ke Midtrans...'), duration: Duration(seconds: 1)),
+    );
+
+    try {
+      final response = await http.post(
+        Uri.parse('http://localhost/brandcollab-app/backend/create_payment.php'),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "order_id": orderId,
+          "gross_amount": amount.toInt(),
+        }),
+      );
+
+      final data = jsonDecode(response.body);
+      
+      if (data['redirect_url'] != null) {
+        final url = Uri.parse(data['redirect_url']);
+        if (await canLaunchUrl(url)) {
+          await launchUrl(url, mode: LaunchMode.externalApplication);
+        }
+      } else {
+        String errorMsg = data['error_messages'] != null 
+            ? data['error_messages'][0] 
+            : 'Gagal membuat transaksi';
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal terhubung ke server PHP.'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Logika Filter
     List<Map<String, dynamic>> filteredPayments = _payments.where((pay) {
       if (_activeFilter == 'Semua') return true;
       return pay['status'] == _activeFilter;
@@ -155,12 +185,12 @@ class _PagePembayaranState extends State<PagePembayaran> {
         actions: [
           IconButton(
             icon: const Icon(Icons.history, color: AppColors.textPrimary),
-            onPressed: () {}, // Bisa ditambahkan fitur refresh di sini nanti
+            onPressed: () {},
           )
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.only(left: 20, right: 20, bottom: 120), // Spasi navbar
+        padding: const EdgeInsets.only(left: 20, right: 20, bottom: 120), 
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -191,19 +221,16 @@ class _PagePembayaranState extends State<PagePembayaran> {
                 children: [
                   const Text('Total Pendapatan', style: TextStyle(color: Colors.white70, fontSize: 14)),
                   const SizedBox(height: 8),
-                  // MENGGUNAKAN DATA DINAMIS
                   Text(_formatRupiah(_totalPendapatan), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 16),
                   Row(
                     children: [
                       const Icon(Icons.check_circle, color: AppColors.mintGreen, size: 16),
                       const SizedBox(width: 6),
-                      // MENGGUNAKAN DATA DINAMIS
                       Text('${_formatRupiah(_totalLunas)} Lunas', style: const TextStyle(color: Colors.white, fontSize: 12)),
                       const SizedBox(width: 16),
                       const Icon(Icons.schedule, color: AppColors.softYellow, size: 16),
                       const SizedBox(width: 6),
-                      // MENGGUNAKAN DATA DINAMIS
                       Text('${_formatRupiah(_totalPending)} Pending', style: const TextStyle(color: Colors.white, fontSize: 12)),
                     ],
                   )
@@ -230,7 +257,6 @@ class _PagePembayaranState extends State<PagePembayaran> {
             const Text('Riwayat Tagihan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
             const SizedBox(height: 16),
             
-            // LOADING & EMPTY STATE
             if (_isLoading)
               const Center(
                 child: Padding(
@@ -253,7 +279,6 @@ class _PagePembayaranState extends State<PagePembayaran> {
     );
   }
 
-  // Widget Filter Chip
   Widget _buildFilterChip(String label) {
     final isActive = _activeFilter == label;
     return GestureDetector(
@@ -282,7 +307,6 @@ class _PagePembayaranState extends State<PagePembayaran> {
     );
   }
 
-  // Widget Kartu Tagihan
   Widget _buildPaymentCard(Map<String, dynamic> pay) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -294,7 +318,6 @@ class _PagePembayaranState extends State<PagePembayaran> {
       ),
       child: Row(
         children: [
-          // Ikon
           Container(
             width: 50, height: 50,
             decoration: BoxDecoration(
@@ -305,7 +328,6 @@ class _PagePembayaranState extends State<PagePembayaran> {
           ),
           const SizedBox(width: 16),
           
-          // Info Brand & Campaign
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -342,6 +364,34 @@ class _PagePembayaranState extends State<PagePembayaran> {
                   style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                 ),
               ),
+              
+              // --- TOMBOL BAYAR MIDTRANS (Hanya muncul jika belum Lunas) ---
+              if (pay['status'] != 'Lunas') ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 32,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      // Ambil nominal dari text string, ubah ke double menggunakan fungsi parse
+                      double amount = _parseRupiah(pay['amount'].toString());
+                      if (amount > 0) {
+                        _bayarMidtrans(pay['brand'], amount);
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Nominal tidak valid untuk pembayaran.'), backgroundColor: Colors.red),
+                        );
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      elevation: 0,
+                    ),
+                    child: const Text('Bayar', style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ]
             ],
           )
         ],
