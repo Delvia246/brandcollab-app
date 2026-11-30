@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http; // <-- TAMBAHKAN INI
+import 'dart:convert'; // <-- TAMBAHKAN INI
 import '../utils/app_colors.dart';
 import 'detail_kerja_sama.dart';
 import '../models/kerja_sama_model.dart';
-import 'add_deal_wizard.dart'; // <--- IMPORT DITAMBAHKAN
+import 'add_deal_wizard.dart'; 
 
 class PageKerjaSama extends StatefulWidget {
   const PageKerjaSama({super.key});
@@ -17,76 +19,71 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
-  // Data Dummy (Nanti akan diganti dengan data dari API/Database)
-  final List<Map<String, dynamic>> _allData = [
-    {
-      'data': KerjaSama(
-        brandName: 'Glow Lab',
-        campaignName: 'Review serum Ramadan',
-        platform: 'TikTok',
-        status: 'Berjalan',
-        progress: 0.5, 
-        deadline: 'Sen, 20 Nov - H+1',
-        paymentStatus: 'Menunggu',
-      ),
-      'paymentAmount': 'Rp 3,5 Jt',
-      'platforms': ['TikTok', 'Instagram'], 
-      'progressStep': 1, 
-    },
-    {
-      'data': KerjaSama(
-        brandName: 'Kopi Senja',
-        campaignName: 'Konten 3 video',
-        platform: 'Instagram',
-        status: 'Berjalan',
-        progress: 0.8, 
-        deadline: 'Jum, 20 Nov - H+1',
-        paymentStatus: 'Sample Diterima',
-      ),
-      'paymentAmount': 'Rp 1,8 Jt',
-      'platforms': ['TikTok', 'Instagram'],
-      'progressStep': 2,
-    },
-    {
-      'data': KerjaSama(
-        brandName: 'Zoya',
-        campaignName: 'Jual hijab lebara',
-        platform: 'Shopee',
-        status: 'Macet',
-        progress: 0.3, 
-        deadline: 'Jum, 26 Nov - H+7',
-        paymentStatus: 'Belum ditagih',
-      ),
-      'paymentAmount': 'Rp 2,5 Jt',
-      'platforms': ['Instagram', 'Shopee'],
-      'progressStep': 1,
-    },
-    {
-      'data': KerjaSama(
-        brandName: 'Nusa Snack',
-        campaignName: 'Unboxing snack box',
-        platform: 'TikTok',
-        status: 'Menunggu',
-        progress: 0.1, 
-        deadline: 'Tanpa Deadline',
-        paymentStatus: 'Menunggu',
-      ),
-      'paymentAmount': 'Rp 1,2 Jt',
-      'platforms': ['TikTok'],
-      'progressStep': 0,
-    },
-  ];
+  // --- PERUBAHAN 1: Hapus _allData dummy, ganti dengan state API ---
+  bool _isLoading = true;
+  List<Map<String, dynamic>> _dealsData = [];
 
+  @override
+  void initState() {
+    super.initState();
+    _fetchDeals(); // Panggil API saat halaman pertama kali dibuka
+  }
+
+  // --- PERUBAHAN 2: Fungsi Fetch API ke Database ---
+  Future<void> _fetchDeals() async {
+    setState(() => _isLoading = true);
+
+    // Sesuaikan URL ini dengan alamat backend kamu
+    String url = "http://localhost/brandcollab-app/backend/get_deals.php";
+    
+    // Tambahkan parameter filter jika bukan 'Semua'
+    if (_activeFilter != 'Semua' && _activeFilter != 'Deadline dekat') {
+      url += "?status=$_activeFilter"; 
+    }
+
+    try {
+      final response = await http.get(Uri.parse(url));
+      final jsonResponse = jsonDecode(response.body);
+
+      if (jsonResponse['status'] == 'success') {
+        List<dynamic> data = jsonResponse['data'];
+        
+        setState(() {
+          // Konversi data dari MySQL ke format UI Flutter
+          _dealsData = data.map((item) {
+            int step = int.tryParse(item['progress_step'].toString()) ?? 0;
+            return {
+              'data': KerjaSama(
+                brandName: item['brand_name'] ?? 'Unknown',
+                campaignName: item['campaign_name'] ?? 'Tanpa Judul',
+                platform: item['platform'] ?? 'TikTok',
+                status: item['status'] ?? 'Berjalan',
+                progress: step / 3.0, // Ubah step 0-3 menjadi 0.0-1.0
+                deadline: item['deadline'] ?? '-',
+                paymentStatus: item['payment_status'] ?? 'Menunggu',
+              ),
+              'paymentAmount': item['payment_amount'] ?? 'Rp 0',
+              'platforms': [item['platform'] ?? 'TikTok'], 
+              'progressStep': step, 
+            };
+          }).toList();
+        });
+      }
+    } catch (e) {
+      print("Error mengambil data: $e");
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // --- PERUBAHAN 3: Filter lokal khusus untuk Pencarian (Search Bar) ---
   List<Map<String, dynamic>> get _filteredData {
-    return _allData.where((item) {
+    if (_searchQuery.isEmpty) return _dealsData; // Jika kosong, tampilkan semua dari API
+    
+    return _dealsData.where((item) {
       final data = item['data'] as KerjaSama;
-      final matchesSearch = data.brandName.toLowerCase().contains(_searchQuery.toLowerCase()) || 
-                            data.campaignName.toLowerCase().contains(_searchQuery.toLowerCase());
-      
-      if (_activeFilter == 'Aktif') return matchesSearch && data.status != 'Selesai';
-      if (_activeFilter == 'Selesai') return matchesSearch && data.status == 'Selesai';
-      
-      return matchesSearch; 
+      return data.brandName.toLowerCase().contains(_searchQuery.toLowerCase()) || 
+             data.campaignName.toLowerCase().contains(_searchQuery.toLowerCase());
     }).toList();
   }
 
@@ -259,14 +256,13 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
         padding: const EdgeInsets.only(bottom: 80.0),
         child: FloatingActionButton(
           onPressed: () {
-            // --- PERBAIKAN: Navigasi ke AddDealWizard ---
             Navigator.push(
               context, 
               MaterialPageRoute(builder: (context) => const AddDealWizard())
             ).then((value) {
-              // Jika fungsi di AddDealWizard mengembalikan nilai true, refresh data
+              // --- PERUBAHAN 4: Refresh data dari API setelah tambah data ---
               if (value == true) {
-                 setState(() {}); 
+                 _fetchDeals(); 
               }
             });
           },
@@ -327,30 +323,34 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             ),
           ),
           
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Row(
               children: [
-                Text('4 Kerja sama', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                Spacer(),
-                Text('Urut: paling mendesak', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                Icon(Icons.keyboard_arrow_down, size: 16, color: AppColors.textSecondary),
+                // Menampilkan jumlah data secara dinamis
+                Text('${displayedData.length} Kerja sama', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                const Spacer(),
+                const Text('Urut: paling mendesak', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                const Icon(Icons.keyboard_arrow_down, size: 16, color: AppColors.textSecondary),
               ],
             ),
           ),
 
+          // --- PERUBAHAN 5: Tambahkan Indikator Loading ---
           Expanded(
-            child: displayedData.isEmpty 
-              ? _buildEmptyState() 
-              : ListView.builder(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(left: 20, right: 20, bottom: 140, top: 8),
-                  itemCount: displayedData.length,
-                  itemBuilder: (context, index) {
-                    final item = displayedData[index];
-                    return _buildSwipeableCard(context, item);
-                  },
-                ),
+            child: _isLoading 
+              ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+              : displayedData.isEmpty 
+                ? _buildEmptyState() 
+                : ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(left: 20, right: 20, bottom: 140, top: 8),
+                    itemCount: displayedData.length,
+                    itemBuilder: (context, index) {
+                      final item = displayedData[index];
+                      return _buildSwipeableCard(context, item);
+                    },
+                  ),
           ),
         ],
       ),
@@ -360,7 +360,10 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
   Widget _buildMainFilterChip(String label) {
     final isActive = _activeFilter == label;
     return GestureDetector(
-      onTap: () => setState(() => _activeFilter = label),
+      onTap: () {
+        setState(() => _activeFilter = label);
+        _fetchDeals(); // --- PERUBAHAN 6: Panggil API saat chip di-klik ---
+      },
       child: Container(
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -433,7 +436,9 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
                   Navigator.push(
                     context, 
                     MaterialPageRoute(builder: (context) => const AddDealWizard())
-                  );
+                  ).then((value) {
+                    if (value == true) _fetchDeals(); // Refresh jika nambah data dari sini
+                  });
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
@@ -464,7 +469,8 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
       
       onDismissed: (direction) {
         setState(() {
-          _allData.remove(item);
+          _dealsData.remove(item); // Hapus dari list lokal (UI langsung update)
+          // Catatan: Nanti kamu perlu membuat API untuk menghapus data dari MySQL
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -514,7 +520,7 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
                                 margin: const EdgeInsets.only(right: 4),
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(4)),
-                                child: Text(platform[0], style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)),
+                                child: Text(platform.toString()[0], style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)),
                               );
                             }).toList(),
                           )
