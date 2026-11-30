@@ -6,19 +6,20 @@ header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit(); }
 
-// 1. Server Key Midtrans Sandbox kamu
-$server_key = 'SB-Mid-server-8PTatc_BN1un876TZt28NjzU'; 
+include 'koneksi.php'; // Pastikan koneksi database
 
-// 2. Tangkap data dari Flutter
+$server_key = 'SB-Mid-server-8PTatc_BN1un876TZt28NjzU'; 
 $data = json_decode(file_get_contents("php://input"));
 
-if (!empty($data->order_id) && !empty($data->gross_amount)) {
-    
+if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal_id)) {
     $order_id = $data->order_id;
-    // Pastikan gross_amount berupa angka bulat (integer)
     $gross_amount = (int)$data->gross_amount; 
+    $deal_id = $data->deal_id;
 
-    // 3. Siapkan data transaksi untuk Midtrans
+    // SIMPAN ORDER ID KE DATABASE SEBELUM KE MIDTRANS
+    $queryUpdate = "UPDATE deals SET midtrans_order_id = '$order_id' WHERE id = '$deal_id'";
+    mysqli_query($koneksi, $queryUpdate);
+
     $transaction_data = array(
         'transaction_details' => array(
             'order_id' => $order_id,
@@ -26,7 +27,6 @@ if (!empty($data->order_id) && !empty($data->gross_amount)) {
         ),
     );
 
-    // 4. Proses Tembak API Midtrans via cURL
     $curl = curl_init();
     curl_setopt_array($curl, array(
         CURLOPT_URL => "https://app.sandbox.midtrans.com/snap/v1/transactions",
@@ -51,10 +51,9 @@ if (!empty($data->order_id) && !empty($data->gross_amount)) {
     if ($err) {
         echo json_encode(["status" => "error", "message" => "cURL Error: " . $err]);
     } else {
-        // Kembalikan respons asli dari Midtrans ke Flutter (berisi token & redirect_url)
         echo $response;
     }
 } else {
-    echo json_encode(["status" => "error", "message" => "Order ID dan Nominal wajib diisi!"]);
+    echo json_encode(["status" => "error", "message" => "Order ID, Nominal, dan Deal ID wajib diisi!"]);
 }
 ?>

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart'; // <-- IMPORT BARU UNTUK MIDTRANS
+import 'package:url_launcher/url_launcher.dart';
 import '../utils/app_colors.dart';
 
 class PagePembayaran extends StatefulWidget {
@@ -67,6 +67,7 @@ class _PagePembayaranState extends State<PagePembayaran> {
           if (status == 'Belum Ditagih') statusColor = const Color(0xFFFFD6D6);
 
           fetchedPayments.add({
+            'id': item['id'], // <-- TAMBAHAN: Simpan ID dari database
             'brand': item['brand_name'],
             'campaign': item['campaign_name'],
             'amount': rawAmount,
@@ -122,7 +123,8 @@ class _PagePembayaranState extends State<PagePembayaran> {
   }
 
   // --- FUNGSI BARU: MEMICU MIDTRANS ---
-  Future<void> _bayarMidtrans(String brandName, double amount) async {
+  // TAMBAHAN: Parameter int dealId
+  Future<void> _bayarMidtrans(String brandName, double amount, int dealId) async {
     String orderId = "ORDER-${DateTime.now().millisecondsSinceEpoch}";
     
     ScaffoldMessenger.of(context).showSnackBar(
@@ -136,6 +138,7 @@ class _PagePembayaranState extends State<PagePembayaran> {
         body: jsonEncode({
           "order_id": orderId,
           "gross_amount": amount.toInt(),
+          "deal_id": dealId, // <-- TAMBAHAN: Kirim ID ke PHP
         }),
       );
 
@@ -372,10 +375,10 @@ class _PagePembayaranState extends State<PagePembayaran> {
                   height: 32,
                   child: ElevatedButton(
                     onPressed: () {
-                      // Ambil nominal dari text string, ubah ke double menggunakan fungsi parse
                       double amount = _parseRupiah(pay['amount'].toString());
                       if (amount > 0) {
-                        _bayarMidtrans(pay['brand'], amount);
+                        // TAMBAHAN: Kirim pay['id']
+                        _bayarMidtrans(pay['brand'], amount, pay['id']);
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Nominal tidak valid untuk pembayaran.'), backgroundColor: Colors.red),
