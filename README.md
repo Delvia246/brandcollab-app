@@ -1,6 +1,6 @@
-# brandcollab_app
+# brandcollab-app
 
-A new Flutter project.
+A new Flutter project for BrandCollab.
 
 ## Getting Started
 
