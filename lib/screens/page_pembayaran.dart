@@ -141,7 +141,8 @@ class _PagePembayaranState extends State<PagePembayaran> {
                 ),
               )
             else
-              ...filteredPayments.map((pay) => _buildPaymentCard(pay)).toList(),
+              // PERBAIKAN: Hapus .toList() di sini
+              ...filteredPayments.map((pay) => _buildPaymentCard(pay)),
           ],
         ),
       ),

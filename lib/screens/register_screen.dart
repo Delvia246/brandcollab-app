@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http; 
 import 'dart:convert'; 
 import '../utils/app_colors.dart';
-import 'setup_profile_screen.dart';
-import 'login_screen.dart';
+// BARIS import 'setup_profile_screen.dart'; SUDAH DIHAPUS
+// BARIS import 'login_screen.dart'; SUDAH DIHAPUS
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});

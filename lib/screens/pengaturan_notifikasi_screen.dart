@@ -57,7 +57,7 @@ class _PengaturanNotifikasiScreenState extends State<PengaturanNotifikasiScreen>
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.textPrimary)),
       subtitle: Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
       value: value,
-      activeColor: AppColors.primary,
+      activeThumbColor: Colors.blue,
       onChanged: onChanged,
     );
   }

@@ -182,7 +182,7 @@ class _AddDealWizardState extends State<AddDealWizard> {
             SwitchListTile(
               title: const Text('Perlu Sample Produk?', style: TextStyle(fontWeight: FontWeight.bold)),
               value: true,
-              activeColor: AppColors.primary,
+              activeThumbColor: Colors.blue,
               onChanged: (val) {},
             ),
           ],

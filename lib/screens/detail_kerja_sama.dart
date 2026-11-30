@@ -13,13 +13,13 @@ class DetailKerjaSama extends StatefulWidget {
 
 class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   // Data Dummy untuk Pembayaran (Bisa bertambah otomatis)
-  List<Map<String, dynamic>> _payments = [
+  final List<Map<String, dynamic>> _payments = [
     {'title': 'DP 50%', 'nominal': 'Rp 1.750.000', 'status': 'Lunas', 'color': AppColors.mintGreen},
     {'title': 'Pelunasan', 'nominal': 'Rp 1.750.000', 'status': 'Menunggu', 'color': AppColors.softYellow},
   ];
 
   // Data Dummy untuk Taks (Bisa dicentang)
-  List<Map<String, dynamic>> _tasks = [
+  final List<Map<String, dynamic>> _tasks = [
     {'title': 'Upload draft video Tiktok 1', 'date': 'Hari ini, 18.00', 'isDone': true},
     {'title': 'Kirim draft ke WhatsApp Brand', 'date': 'Besok, 10.00', 'isDone': false},
     {'title': 'Laporan performa konten', 'date': 'Senin, 8 Des', 'isDone': false},

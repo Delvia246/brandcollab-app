@@ -4,7 +4,7 @@ import 'notifikasi_screen.dart';
 import 'detail_kerja_sama.dart'; 
 import '../models/kerja_sama_model.dart'; 
 import 'add_deal_wizard.dart'; 
-import 'page_pembayaran.dart'; 
+// BARIS import 'page_pembayaran.dart'; SUDAH DIHAPUS
 
 class PageHariIni extends StatefulWidget {
   // TAMBAHAN: Menerima data nama dari halaman login

@@ -205,7 +205,8 @@ class _PageKalenderState extends State<PageKalender> {
                 ),
               )
             else
-              ...selectedEvents.map((event) => _buildEventCard(event)).toList(),
+              // PERBAIKAN: Hapus .toList() di sini
+              ...selectedEvents.map((event) => _buildEventCard(event)),
           ],
         ),
       ),
