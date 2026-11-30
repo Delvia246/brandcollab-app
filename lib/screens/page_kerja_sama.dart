@@ -11,13 +11,11 @@ class PageKerjaSama extends StatefulWidget {
 }
 
 class _PageKerjaSamaState extends State<PageKerjaSama> {
-  // Mengubah default filter utama sesuai desain (Semua, Bola di aku, Aktif, Deadline dekat)
   String _activeFilter = 'Semua';
-  String _activeSubFilter = 'Aktif'; // Untuk tab aktif/selesai/arsip
+  String _activeSubFilter = 'Aktif'; 
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
-  // Data Dummy (Ditambah field 'paymentAmount' untuk tampilan)
   final List<Map<String, dynamic>> _allData = [
     {
       'data': KerjaSama(
@@ -30,8 +28,8 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
         paymentStatus: 'Menunggu',
       ),
       'paymentAmount': 'Rp 3,5 Jt',
-      'platforms': ['TikTok', 'Instagram'], // List platform
-      'progressStep': 1, // 0: Brief, 1: Sample, 2: Konten, 3: Bayar
+      'platforms': ['TikTok', 'Instagram'], 
+      'progressStep': 1, 
     },
     {
       'data': KerjaSama(
@@ -77,14 +75,12 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     },
   ];
 
-  // Fungsi Filter (Tetap mempertahankan logika asli kamu)
   List<Map<String, dynamic>> get _filteredData {
     return _allData.where((item) {
       final data = item['data'] as KerjaSama;
       final matchesSearch = data.brandName.toLowerCase().contains(_searchQuery.toLowerCase()) || 
                             data.campaignName.toLowerCase().contains(_searchQuery.toLowerCase());
       
-      // Logika filter utama
       if (_activeFilter == 'Aktif') return matchesSearch && data.status != 'Selesai';
       if (_activeFilter == 'Selesai') return matchesSearch && data.status == 'Selesai';
       
@@ -92,7 +88,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     }).toList();
   }
 
-  // --- FUNGSI DIALOG KONFIRMASI (Sesuai Desain Gambar) ---
   Future<bool?> _showDeleteConfirmation(BuildContext context, KerjaSama data) {
     return showDialog<bool>(
       context: context,
@@ -106,13 +101,10 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
           ),
           actionsPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           actions: [
-            // Tombol Hapus Permanen (Merah)
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context, true); 
-                },
+                onPressed: () => Navigator.pop(context, true),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFD9534F), 
                   padding: const EdgeInsets.symmetric(vertical: 14),
@@ -122,13 +114,10 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
               ),
             ),
             const SizedBox(height: 8),
-            // Tombol Arsipkan (Hijau Muda)
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context, true); 
-                },
+                onPressed: () => Navigator.pop(context, true),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.mintGreen.withValues(alpha: 0.5),
                   elevation: 0,
@@ -138,13 +127,10 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
                 child: const Text('Arsipkan', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
               ),
             ),
-            // Tombol Batal
             SizedBox(
               width: double.infinity,
               child: TextButton(
-                onPressed: () {
-                  Navigator.pop(context, false); 
-                },
+                onPressed: () => Navigator.pop(context, false),
                 child: const Text('Batal', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold)),
               ),
             ),
@@ -154,7 +140,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     );
   }
 
-  // Bottom Sheet Filter Lanjutan (Diperbarui sesuai desain gambar ke-2)
   void _showFilterBottomSheet() {
     showModalBottomSheet(
       context: context,
@@ -171,7 +156,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
               const Center(child: Text('Filter lanjutan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary))),
               const SizedBox(height: 24),
               
-              // STATUS
               const Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
               const SizedBox(height: 8),
               Wrap(
@@ -185,7 +169,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
               ),
               const SizedBox(height: 20),
 
-              // GILIRAN SIAPA
               const Text('GILIRAN SIAPA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
               const SizedBox(height: 8),
               Wrap(
@@ -198,7 +181,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
               ),
               const SizedBox(height: 20),
 
-              // BRAND
               const Text('BRAND', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
               const SizedBox(height: 8),
               Wrap(
@@ -211,7 +193,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
               ),
               const SizedBox(height: 20),
 
-              // PLATFORM
               const Text('PLATFORM', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
               const SizedBox(height: 8),
               Wrap(
@@ -225,7 +206,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
               ),
               const SizedBox(height: 30),
               
-              // TOMBOL TAMPILKAN
               SizedBox(
                 width: double.infinity,
                 height: 50,
@@ -265,27 +245,31 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
         elevation: 0,
         title: const Text(
           'Kerja Sama', 
-          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 22, fontFamily: 'Serif') // Font Serif disesuaikan dengan desain
+          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 22, fontFamily: 'Serif')
         ),
         actions: [
           IconButton(icon: const Icon(Icons.search, color: AppColors.textPrimary), onPressed: () {}),
           IconButton(icon: const Icon(Icons.menu, color: AppColors.textPrimary), onPressed: _showFilterBottomSheet),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          // Arahkan ke AddDealWizard nanti
-          // Navigator.push(context, MaterialPageRoute(builder: (context) => const AddDealWizard()));
-        },
-        backgroundColor: AppColors.mintGreen, // Sesuai desain gambar (hijau)
-        foregroundColor: AppColors.textPrimary,
-        elevation: 2,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add, size: 28),
+      
+      // --- PERBAIKAN DI SINI: Tombol FAB dinaikkan dan warnanya disesuaikan ---
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 80.0), // Menghindari tertutup Bottom Nav Bar
+        child: FloatingActionButton(
+          onPressed: () {
+            // Arahkan ke AddDealWizard nanti
+            // Navigator.push(context, MaterialPageRoute(builder: (context) => const AddDealWizard()));
+          },
+          backgroundColor: AppColors.primary, // Warna disamakan dengan tema utama
+          foregroundColor: Colors.white, // Ikon putih agar terlihat jelas
+          elevation: 4,
+          shape: const CircleBorder(),
+          child: const Icon(Icons.add, size: 30),
+        ),
       ),
       body: Column(
         children: [
-          // --- SEARCH BAR ---
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             child: Container(
@@ -305,7 +289,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             ),
           ),
 
-          // --- FILTER UTAMA (Semua, Bola di aku, Aktif, Deadline dekat) ---
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -319,7 +302,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             ),
           ),
 
-          // --- FILTER SUB (Aktif, Selesai, Arsip, Dari) ---
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Row(
@@ -348,13 +330,13 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             ),
           ),
 
-          // --- LIST KERJA SAMA / EMPTY STATE ---
           Expanded(
             child: displayedData.isEmpty 
               ? _buildEmptyState() 
               : ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(left: 20, right: 20, bottom: 100, top: 8),
+                  // Padding bawah dinaikkan sedikit agar item terakhir tidak tertutup FAB/Navbar
+                  padding: const EdgeInsets.only(left: 20, right: 20, bottom: 140, top: 8),
                   itemCount: displayedData.length,
                   itemBuilder: (context, index) {
                     final item = displayedData[index];
@@ -406,9 +388,8 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     );
   }
 
-  // --- EMPTY STATE (Disesuaikan dengan desain gambar ke-3) ---
   Widget _buildEmptyState() {
-    bool isArsip = _activeSubFilter == 'Arsip'; // Logika untuk bedain tampilan aktif vs arsip
+    bool isArsip = _activeSubFilter == 'Arsip'; 
     
     return Center(
       child: Padding(
@@ -455,7 +436,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     );
   }
 
-  // --- SWIPEABLE CARD (Dipercantik Sesuai Desain) ---
   Widget _buildSwipeableCard(BuildContext context, Map<String, dynamic> item) {
     final data = item['data'] as KerjaSama;
     
@@ -497,11 +477,9 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // BARIS 1: Brand, Campaign, Platform Icons, Status
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Icon Box
                     Container(
                       width: 50, height: 50,
                       decoration: BoxDecoration(color: AppColors.mintGreen.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(12)),
@@ -509,7 +487,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
                     ),
                     const SizedBox(width: 12),
                     
-                    // Info Brand & Campaign
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -518,14 +495,13 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
                           Text(data.campaignName, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                           const SizedBox(height: 6),
                           
-                          // Ikon Platform (Dummy)
                           Row(
                             children: item['platforms'].map<Widget>((platform) {
                               return Container(
                                 margin: const EdgeInsets.only(right: 4),
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(4)),
-                                child: Text(platform[0], style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)), // Ambil huruf depan
+                                child: Text(platform[0], style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)),
                               );
                             }).toList(),
                           )
@@ -533,7 +509,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
                       ),
                     ),
                     
-                    // Status Badge & Deadline
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -559,7 +534,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
                 const Divider(height: 1),
                 const SizedBox(height: 12),
                 
-                // BARIS 2: Progress Steps (Brief -> Sample -> Konten -> Bayar)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -575,7 +549,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
                 
                 const SizedBox(height: 16),
                 
-                // BARIS 3: Status Pembayaran & Nominal
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -598,7 +571,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     );
   }
 
-  // Helper untuk Progress Steps
   Widget _buildStep(String label, bool isActive) {
     return Text(
       label, 
@@ -620,7 +592,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     );
   }
 
-  // Background untuk Swipe
   Widget _buildSwipeBackground(Alignment alignment, Color color, IconData icon, String label) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
