@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 import 'detail_kerja_sama.dart';
 import '../models/kerja_sama_model.dart';
+import 'add_deal_wizard.dart'; // <--- IMPORT DITAMBAHKAN
 
 class PageKerjaSama extends StatefulWidget {
   const PageKerjaSama({super.key});
@@ -16,6 +17,7 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
+  // Data Dummy (Nanti akan diganti dengan data dari API/Database)
   final List<Map<String, dynamic>> _allData = [
     {
       'data': KerjaSama(
@@ -253,16 +255,23 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
         ],
       ),
       
-      // --- PERBAIKAN DI SINI: Tombol FAB dinaikkan dan warnanya disesuaikan ---
       floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 80.0), // Menghindari tertutup Bottom Nav Bar
+        padding: const EdgeInsets.only(bottom: 80.0),
         child: FloatingActionButton(
           onPressed: () {
-            // Arahkan ke AddDealWizard nanti
-            // Navigator.push(context, MaterialPageRoute(builder: (context) => const AddDealWizard()));
+            // --- PERBAIKAN: Navigasi ke AddDealWizard ---
+            Navigator.push(
+              context, 
+              MaterialPageRoute(builder: (context) => const AddDealWizard())
+            ).then((value) {
+              // Jika fungsi di AddDealWizard mengembalikan nilai true, refresh data
+              if (value == true) {
+                 setState(() {}); 
+              }
+            });
           },
-          backgroundColor: AppColors.primary, // Warna disamakan dengan tema utama
-          foregroundColor: Colors.white, // Ikon putih agar terlihat jelas
+          backgroundColor: AppColors.primary, 
+          foregroundColor: Colors.white, 
           elevation: 4,
           shape: const CircleBorder(),
           child: const Icon(Icons.add, size: 30),
@@ -335,7 +344,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
               ? _buildEmptyState() 
               : ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  // Padding bawah dinaikkan sedikit agar item terakhir tidak tertutup FAB/Navbar
                   padding: const EdgeInsets.only(left: 20, right: 20, bottom: 140, top: 8),
                   itemCount: displayedData.length,
                   itemBuilder: (context, index) {
@@ -421,7 +429,12 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             if (!isArsip) ...[
               const SizedBox(height: 24),
               ElevatedButton(
-                onPressed: () {},
+                onPressed: () {
+                  Navigator.push(
+                    context, 
+                    MaterialPageRoute(builder: (context) => const AddDealWizard())
+                  );
+                },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
