@@ -2,19 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../utils/app_colors.dart';
 import 'detail_pendapatan_screen.dart'; 
+// TAMBAHKAN IMPORT INI
+import 'package:flutter_inappwebview/flutter_inappwebview.dart'; 
 
 class PagePembayaran extends StatefulWidget {
   const PagePembayaran({super.key});
 
   @override
-  // UBAH DISINI: Menghapus underscore (_) agar bisa diakses dari luar
   PagePembayaranState createState() => PagePembayaranState(); 
 }
 
-// UBAH DISINI: Menghapus underscore (_) di class name
 class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObserver {
   String _activeFilter = 'Semua';
 
@@ -48,7 +47,6 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
     }
   }
 
-  // --- TAMBAHAN BARU: Fungsi ini akan dipanggil dari main_navigation ---
   void refreshData() {
     _fetchPayments();
   }
@@ -147,6 +145,7 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
     return 'Rp $result';
   }
 
+  // --- FUNGSI BARU: MENGGUNAKAN INAPPWEBVIEW ---
   Future<void> _bayarMidtrans(String brandName, double amount, int dealId) async {
     setState(() {
       _isProcessingPayment = true;
@@ -154,10 +153,6 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
     });
 
     String orderId = "ORDER-${DateTime.now().millisecondsSinceEpoch}";
-    
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Memproses ke Midtrans...'), duration: Duration(seconds: 2)),
-    );
 
     try {
       final response = await http.post(
@@ -173,14 +168,38 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
       final data = jsonDecode(response.body);
       
       if (data['redirect_url'] != null) {
-        final url = Uri.parse(data['redirect_url']);
-        if (await canLaunchUrl(url)) {
-          await launchUrl(url, mode: LaunchMode.externalApplication);
+        // --- MUNCULKAN JENDELA MENGAMBANG WEBVIEW ---
+        if (mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => Scaffold(
+                appBar: AppBar(
+                  title: const Text('Pembayaran Midtrans'),
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                ),
+                body: InAppWebView(
+                  initialUrlRequest: URLRequest(url: WebUri(data['redirect_url'])),
+                  onLoadStop: (controller, url) async {
+                    // Jika URL mengandung status settlement atau 200, berarti sukses!
+                    if (url != null && (url.toString().contains('transaction_status=settlement') || url.toString().contains('status_code=200'))) {
+                      Navigator.pop(context); // Tutup WebView
+                      _fetchPayments(); // Refresh data dari database
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Pembayaran Berhasil!'), backgroundColor: Colors.green),
+                      );
+                    }
+                  },
+                ),
+              ),
+            ),
+          );
         }
       } else {
         String errorMsg = data['error_messages'] != null 
             ? data['error_messages'][0] 
-            : 'Gagal membuat transaksi. Cek terminal/console.';
+            : 'Gagal membuat transaksi.';
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
@@ -190,7 +209,7 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal terhubung ke server PHP. Pastikan XAMPP nyala.'), backgroundColor: Colors.red),
+          const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
         );
       }
     } finally {
