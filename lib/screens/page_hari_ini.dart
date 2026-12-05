@@ -7,6 +7,8 @@ import 'notifikasi_screen.dart';
 import 'detail_kerja_sama.dart'; 
 import '../models/kerja_sama_model.dart'; 
 import 'add_deal_wizard.dart'; 
+// TAMBAHKAN IMPORT INI (Sesuaikan dengan nama file dan class profilmu)
+import 'page_profil.dart'; 
 
 class PageHariIni extends StatefulWidget {
   final String namaUser;
@@ -20,24 +22,23 @@ class PageHariIni extends StatefulWidget {
 class _PageHariIniState extends State<PageHariIni> {
   bool _isUploading = false;
   
-  // --- VARIABEL BARU UNTUK DATA DINAMIS ---
+  // --- VARIABEL UNTUK DATA DINAMIS ---
   int _activeDealsCount = 0;
   int _deadlineCount = 0;
+  List<dynamic> _dealsList = []; // <-- VARIABEL BARU UNTUK FITUR SEARCH
 
   @override
   void initState() {
     super.initState();
-    // Panggil API saat halaman pertama kali dibuka
     _fetchDashboardData(); 
   }
 
-  // --- FUNGSI BARU UNTUK MENGAMBIL DATA DARI DATABASE ---
+  // --- FUNGSI UNTUK MENGAMBIL DATA DARI DATABASE ---
   Future<void> _fetchDashboardData() async {
     final prefs = await SharedPreferences.getInstance();
-    int userId = prefs.getInt('user_id') ?? 1; // Ambil ID user yang login
+    int userId = prefs.getInt('user_id') ?? 1; 
 
     try {
-      // Pastikan URL ini sesuai (Gunakan 10.0.2.2 jika pakai Emulator Android)
       final response = await http.get(
         Uri.parse('http://localhost/brandcollab-app/backend/get_deals.php?user_id=$userId')
       );
@@ -50,14 +51,11 @@ class _PageHariIniState extends State<PageHariIni> {
         int deadlines = 0;
 
         for (var deal in deals) {
-          // PENGAMAN: Konversi ke string agar aman dari perbedaan tipe data JSON
           String statusDeal = deal['status']?.toString() ?? '';
           String isArchived = deal['is_archived']?.toString() ?? '0';
 
-          // Hitung yang statusnya bukan Selesai dan tidak diarsipkan
           if (statusDeal != 'Selesai' && isArchived != '1') {
             active++;
-            // Untuk simplifikasi, anggap semua yang aktif punya deadline minggu ini
             deadlines++; 
           }
         }
@@ -66,6 +64,7 @@ class _PageHariIniState extends State<PageHariIni> {
           setState(() {
             _activeDealsCount = active;
             _deadlineCount = deadlines;
+            _dealsList = deals; // <-- SIMPAN DATA UNTUK FITUR SEARCH
           });
         }
       }
@@ -82,7 +81,6 @@ class _PageHariIniState extends State<PageHariIni> {
     return 'Selamat Malam';
   }
 
-  // --- PERUBAHAN: Fungsi Refresh sekarang benar-benar mengambil data dari API ---
   Future<void> _handleRefresh() async {
     await _fetchDashboardData(); 
     if (mounted) {
@@ -163,10 +161,9 @@ class _PageHariIniState extends State<PageHariIni> {
               
               _buildBottomSheetItem(Icons.handshake, 'Tambah Kerja Sama', () {
                 Navigator.pop(context);
-                // --- PERUBAHAN: Refresh dashboard setelah tambah kerja sama ---
                 Navigator.push(context, MaterialPageRoute(builder: (context) => const AddDealWizard())).then((value) {
                   if (value == true) {
-                    _fetchDashboardData(); // Angka akan otomatis update
+                    _fetchDashboardData(); 
                   }
                 });
               }),
@@ -208,6 +205,158 @@ class _PageHariIniState extends State<PageHariIni> {
     );
   }
 
+  // ==========================================
+  // FITUR BARU 1: PENCARIAN BRAND (DIALOG)
+  // ==========================================
+  void _showSearchDialog() {
+    String searchQuery = '';
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            // Filter data berdasarkan pencarian
+            List<dynamic> filteredDeals = _dealsList.where((deal) {
+              String brand = deal['brand_name']?.toString().toLowerCase() ?? '';
+              String campaign = deal['campaign_name']?.toString().toLowerCase() ?? '';
+              return brand.contains(searchQuery.toLowerCase()) || campaign.contains(searchQuery.toLowerCase());
+            }).toList();
+
+            return Dialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                height: MediaQuery.of(context).size.height * 0.7,
+                child: Column(
+                  children: [
+                    TextField(
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        hintText: 'Cari nama brand atau campaign...',
+                        prefixIcon: const Icon(Icons.search, color: AppColors.primary),
+                        filled: true,
+                        fillColor: AppColors.background,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      ),
+                      onChanged: (val) {
+                        setDialogState(() => searchQuery = val);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: filteredDeals.isEmpty
+                          ? const Center(child: Text('Data tidak ditemukan', style: TextStyle(color: AppColors.textSecondary)))
+                          : ListView.builder(
+                              itemCount: filteredDeals.length,
+                              itemBuilder: (context, index) {
+                                final deal = filteredDeals[index];
+                                return ListTile(
+                                  leading: const Icon(Icons.storefront, color: AppColors.primary),
+                                  title: Text(deal['brand_name'] ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  subtitle: Text(deal['campaign_name'] ?? '-'),
+                                  onTap: () {
+                                    Navigator.pop(context); // Tutup dialog search
+                                    
+                                    // Siapkan data untuk masuk ke DetailKerjaSama
+                                    final dataDetail = KerjaSama(
+                                      brandName: deal['brand_name'] ?? 'Unknown',
+                                      campaignName: deal['campaign_name'] ?? '-',
+                                      platform: deal['platform'] ?? 'TikTok',
+                                      status: deal['status'] ?? 'Berjalan',
+                                      progress: 0.5,
+                                      deadline: deal['deadline'] ?? '-',
+                                      paymentStatus: deal['payment_status'] ?? 'Menunggu',
+                                    );
+
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (context) => DetailKerjaSama(data: dataDetail)),
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ==========================================
+  // FITUR BARU 2: BOTTOM SHEET PERLU PERHATIAN
+  // ==========================================
+  void _showAttentionDetail(String type) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2))),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                type == 'deadline' ? 'Daftar Deadline Terdekat' : type == 'revisi' ? 'Daftar Revisi Belum Selesai' : 'Detail Sample',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+              ),
+              const SizedBox(height: 16),
+              
+              // List Dummy sebagai contoh (Nanti bisa diambil dari API database)
+              if (type == 'deadline') ...[
+                _buildDetailItem('Glow Lab', 'Upload Draft Tiktok 1 - Hari ini 18.00'),
+                _buildDetailItem('Somethinc', 'Kirim Brief Konten - Besok 12.00'),
+                _buildDetailItem('Avoskin', 'Laporan Performa - Senin 08.00'),
+              ] else if (type == 'revisi') ...[
+                _buildDetailItem('Glow Lab', 'Hook video dipotong jadi 3 detik'),
+                _buildDetailItem('Scarlett', 'Ganti musik latar bebas royalti'),
+              ] else ...[
+                _buildDetailItem('Avoskin', 'Paket dikirim via JNE - Resi: 12345678'),
+              ],
+
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                  child: const Text('Tutup', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              )
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDetailItem(String title, String desc) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primary)),
+          const SizedBox(height: 4),
+          Text(desc, style: const TextStyle(fontSize: 13, color: AppColors.textPrimary)),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -236,17 +385,30 @@ class _PageHariIniState extends State<PageHariIni> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${_getGreeting()}, ${widget.namaUser}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-                        Text('Semua collab aman, siap gas!', style: TextStyle(fontSize: 12, color: AppColors.textSecondary.withValues(alpha: 0.8))),
-                      ],
+                    // --- FITUR BARU 3: GREETING BISA DIKLIK KE PROFIL ---
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          // Ganti 'PageProfil' dengan nama class di file page_profil.dart kamu
+                          Navigator.push(
+                            context, 
+                            MaterialPageRoute(builder: (context) => const PageProfil()) // <-- Pastikan class PageProfil ada
+                          );
+                        },
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${_getGreeting()}, ${widget.namaUser}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                            Text('Semua collab aman, siap gas!', style: TextStyle(fontSize: 12, color: AppColors.textSecondary.withValues(alpha: 0.8))),
+                          ],
+                        ),
+                      ),
                     ),
                     Row(
                       children: [
                         GestureDetector(
-                          onTap: () => _showSuccessMsg('Fitur Pencarian dibuka'),
+                          // Memanggil fungsi pencarian baru
+                          onTap: _showSearchDialog, 
                           child: _buildIconBtn(Icons.search)
                         ),
                         const SizedBox(width: 12),
@@ -301,7 +463,6 @@ class _PageHariIniState extends State<PageHariIni> {
                 ),
                 const SizedBox(height: 24),
 
-                // --- PERUBAHAN: Angka '6' dan '8' diganti dengan variabel dinamis ---
                 Row(
                   children: [
                     Expanded(child: _buildStatCard(_activeDealsCount.toString(), 'Kerja Sama Aktif', Icons.folder)),
@@ -313,9 +474,10 @@ class _PageHariIniState extends State<PageHariIni> {
 
                 const Text('Perlu Perhatian', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
                 const SizedBox(height: 12),
-                _buildInteractiveItem(Icons.error_outline, '3 deadline dalam 7 hari', Colors.orange, () => _showSuccessMsg('Membuka daftar deadline')),
-                _buildInteractiveItem(Icons.edit_note, '2 revisi belum selesai', AppColors.primary, () => _showSuccessMsg('Membuka daftar revisi')),
-                _buildInteractiveItem(Icons.inventory, 'Sample belum diterima: Kerja Sama', AppColors.textSecondary, () => _showSuccessMsg('Membuka detail sample')),
+                // --- FITUR BARU 4: MEMANGGIL BOTTOM SHEET ---
+                _buildInteractiveItem(Icons.error_outline, '3 deadline dalam 7 hari', Colors.orange, () => _showAttentionDetail('deadline')),
+                _buildInteractiveItem(Icons.edit_note, '2 revisi belum selesai', AppColors.primary, () => _showAttentionDetail('revisi')),
+                _buildInteractiveItem(Icons.inventory, 'Sample belum diterima: Kerja Sama', AppColors.textSecondary, () => _showAttentionDetail('sample')),
                 
                 const SizedBox(height: 24),
 

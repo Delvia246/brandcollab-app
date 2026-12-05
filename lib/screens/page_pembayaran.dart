@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../utils/app_colors.dart';
+import 'detail_pendapatan_screen.dart'; 
 
 class PagePembayaran extends StatefulWidget {
   const PagePembayaran({super.key});
@@ -21,6 +22,9 @@ class _PagePembayaranState extends State<PagePembayaran> {
   double _totalPendapatan = 0;
   double _totalLunas = 0;
   double _totalPending = 0;
+
+  bool _isProcessingPayment = false;
+  int? _processingDealId;
 
   @override
   void initState() {
@@ -67,7 +71,7 @@ class _PagePembayaranState extends State<PagePembayaran> {
           if (status == 'Belum Ditagih') statusColor = const Color(0xFFFFD6D6);
 
           fetchedPayments.add({
-            'id': item['id'], // <-- TAMBAHAN: Simpan ID dari database
+            'id': item['id'], 
             'brand': item['brand_name'],
             'campaign': item['campaign_name'],
             'amount': rawAmount,
@@ -122,13 +126,16 @@ class _PagePembayaranState extends State<PagePembayaran> {
     return 'Rp $result';
   }
 
-  // --- FUNGSI BARU: MEMICU MIDTRANS ---
-  // TAMBAHAN: Parameter int dealId
   Future<void> _bayarMidtrans(String brandName, double amount, int dealId) async {
+    setState(() {
+      _isProcessingPayment = true;
+      _processingDealId = dealId;
+    });
+
     String orderId = "ORDER-${DateTime.now().millisecondsSinceEpoch}";
     
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Memproses ke Midtrans...'), duration: Duration(seconds: 1)),
+      const SnackBar(content: Text('Memproses ke Midtrans...'), duration: Duration(seconds: 2)),
     );
 
     try {
@@ -138,7 +145,7 @@ class _PagePembayaranState extends State<PagePembayaran> {
         body: jsonEncode({
           "order_id": orderId,
           "gross_amount": amount.toInt(),
-          "deal_id": dealId, // <-- TAMBAHAN: Kirim ID ke PHP
+          "deal_id": dealId, 
         }),
       );
 
@@ -152,7 +159,7 @@ class _PagePembayaranState extends State<PagePembayaran> {
       } else {
         String errorMsg = data['error_messages'] != null 
             ? data['error_messages'][0] 
-            : 'Gagal membuat transaksi';
+            : 'Gagal membuat transaksi. Cek terminal/console.';
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
@@ -162,8 +169,15 @@ class _PagePembayaranState extends State<PagePembayaran> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal terhubung ke server PHP.'), backgroundColor: Colors.red),
+          const SnackBar(content: Text('Gagal terhubung ke server PHP. Pastikan XAMPP nyala.'), backgroundColor: Colors.red),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessingPayment = false;
+          _processingDealId = null;
+        });
       }
     }
   }
@@ -178,6 +192,7 @@ class _PagePembayaranState extends State<PagePembayaran> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text(
           'Pembayaran', 
           style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18)
@@ -197,52 +212,78 @@ class _PagePembayaranState extends State<PagePembayaran> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- KARTU RINGKASAN (SUMMARY CARD) ---
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFFD19CA9),
-                    AppColors.primary,
-                  ],
-                ),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.3),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
-                  )
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Total Pendapatan', style: TextStyle(color: Colors.white70, fontSize: 14)),
-                  const SizedBox(height: 8),
-                  Text(_formatRupiah(_totalPendapatan), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      const Icon(Icons.check_circle, color: AppColors.mintGreen, size: 16),
-                      const SizedBox(width: 6),
-                      Text('${_formatRupiah(_totalLunas)} Lunas', style: const TextStyle(color: Colors.white, fontSize: 12)),
-                      const SizedBox(width: 16),
-                      const Icon(Icons.schedule, color: AppColors.softYellow, size: 16),
-                      const SizedBox(width: 6),
-                      Text('${_formatRupiah(_totalPending)} Pending', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                onTap: () async {
+                  final result = await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => DetailPendapatanScreen(
+                        // --- PERBAIKAN: HAPUS .toInt() ---
+                        totalPendapatan: _totalPendapatan,
+                        totalLunas: _totalLunas,
+                      ),
+                    ),
+                  );
+                  
+                  if (result == true) {
+                    _fetchPayments();
+                  }
+                },
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFFD19CA9),
+                        AppColors.primary,
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.3),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
+                      )
                     ],
-                  )
-                ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('Total Pendapatan', style: TextStyle(color: Colors.white70, fontSize: 14)),
+                          Icon(Icons.arrow_forward_ios, color: Colors.white70, size: 14),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(_formatRupiah(_totalPendapatan), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          const Icon(Icons.check_circle, color: AppColors.mintGreen, size: 16),
+                          const SizedBox(width: 6),
+                          Text('${_formatRupiah(_totalLunas)} Lunas', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                          const SizedBox(width: 16),
+                          const Icon(Icons.schedule, color: AppColors.softYellow, size: 16),
+                          const SizedBox(width: 6),
+                          Text('${_formatRupiah(_totalPending)} Pending', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                        ],
+                      )
+                    ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 24),
 
-            // --- FILTER CHIPS ---
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -256,7 +297,6 @@ class _PagePembayaranState extends State<PagePembayaran> {
             ),
             const SizedBox(height: 24),
 
-            // --- LIST TAGIHAN ---
             const Text('Riwayat Tagihan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
             const SizedBox(height: 16),
             
@@ -311,6 +351,8 @@ class _PagePembayaranState extends State<PagePembayaran> {
   }
 
   Widget _buildPaymentCard(Map<String, dynamic> pay) {
+    bool isThisCardLoading = _isProcessingPayment && _processingDealId == pay['id'];
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
@@ -350,7 +392,6 @@ class _PagePembayaranState extends State<PagePembayaran> {
             ),
           ),
           
-          // Nominal & Status
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -368,16 +409,14 @@ class _PagePembayaranState extends State<PagePembayaran> {
                 ),
               ),
               
-              // --- TOMBOL BAYAR MIDTRANS (Hanya muncul jika belum Lunas) ---
               if (pay['status'] != 'Lunas') ...[
                 const SizedBox(height: 10),
                 SizedBox(
                   height: 32,
                   child: ElevatedButton(
-                    onPressed: () {
+                    onPressed: isThisCardLoading ? null : () {
                       double amount = _parseRupiah(pay['amount'].toString());
                       if (amount > 0) {
-                        // TAMBAHAN: Kirim pay['id']
                         _bayarMidtrans(pay['brand'], amount, pay['id']);
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -391,7 +430,9 @@ class _PagePembayaranState extends State<PagePembayaran> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       elevation: 0,
                     ),
-                    child: const Text('Bayar', style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
+                    child: isThisCardLoading 
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : const Text('Bayar', style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
                   ),
                 ),
               ]

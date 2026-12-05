@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart'; // <-- TAMBAHKAN IMPORT INI
+import 'package:shared_preferences/shared_preferences.dart'; 
 import '../utils/app_colors.dart';
 import 'login_screen.dart';
 import 'edit_profile_screen.dart';
@@ -7,15 +7,15 @@ import 'info_pembayaran_screen.dart';
 import 'pengaturan_notifikasi_screen.dart';
 import 'bantuan_screen.dart';
 
-// --- UBAH DARI STATELESS MENJADI STATEFUL ---
 class PageProfil extends StatefulWidget {
-  final String namaUser;
-  final String usernameUser;
+  // --- PERUBAHAN 1: HAPUS 'required' DAN TAMBAHKAN '?' (OPSIONAL) ---
+  final String? namaUser;
+  final String? usernameUser;
 
   const PageProfil({
     super.key, 
-    required this.namaUser, 
-    required this.usernameUser
+    this.namaUser, // Boleh kosong
+    this.usernameUser // Boleh kosong
   });
 
   @override
@@ -23,27 +23,27 @@ class PageProfil extends StatefulWidget {
 }
 
 class _PageProfilState extends State<PageProfil> {
-  // State untuk menampung data yang akan ditampilkan
   String _namaTampil = '';
   String _usernameTampil = '';
 
   @override
   void initState() {
     super.initState();
-    // Set pertama kali dari data yang dikirim login
-    _namaTampil = widget.namaUser;
-    _usernameTampil = widget.usernameUser;
-    // Lalu coba ambil dari memori HP (jika ada update atau aplikasi baru dibuka)
+    // --- PERUBAHAN 2: BERI NILAI DEFAULT JIKA DATA KOSONG ---
+    _namaTampil = widget.namaUser ?? 'User'; 
+    _usernameTampil = widget.usernameUser ?? 'user';
     _loadDataDariMemori();
   }
 
-  // Fungsi untuk mengambil data dari SharedPreferences
   Future<void> _loadDataDariMemori() async {
     final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _namaTampil = prefs.getString('user_nama') ?? widget.namaUser;
-      _usernameTampil = prefs.getString('user_username') ?? widget.usernameUser;
-    });
+    if (mounted) {
+      setState(() {
+        // Jika di memori kosong, pakai data dari halaman sebelumnya (atau 'User')
+        _namaTampil = prefs.getString('user_nama') ?? widget.namaUser ?? 'User';
+        _usernameTampil = prefs.getString('user_username') ?? widget.usernameUser ?? 'user';
+      });
+    }
   }
 
   @override
@@ -61,7 +61,6 @@ class _PageProfilState extends State<PageProfil> {
         child: Column(
           children: [
             const SizedBox(height: 10),
-            // --- AVATAR & NAMA ---
             Center(
               child: Column(
                 children: [
@@ -85,8 +84,6 @@ class _PageProfilState extends State<PageProfil> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  
-                  // --- GUNAKAN VARIABEL DARI STATE ---
                   Text(_namaTampil, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
                   Text('@$_usernameTampil', style: const TextStyle(fontSize: 14, color: AppColors.textSecondary)),
                 ],
@@ -94,7 +91,6 @@ class _PageProfilState extends State<PageProfil> {
             ),
             const SizedBox(height: 40),
 
-            // --- MENU LIST (Sudah ada navigasinya) ---
             _buildMenuItem(
               context, 
               Icons.person_outline, 
@@ -124,20 +120,19 @@ class _PageProfilState extends State<PageProfil> {
             const Divider(color: AppColors.border, thickness: 1),
             const SizedBox(height: 20),
             
-            // --- TOMBOL LOGOUT ---
             Material(
               color: Colors.transparent,
               child: InkWell(
                 onTap: () async {
-                  // Hapus memori login saat logout
                   final prefs = await SharedPreferences.getInstance();
-                  await prefs.clear(); 
+                  await prefs.clear(); // Hapus semua memori login
 
                   if (context.mounted) {
+                    // --- KODE LOGOUT KAMU SUDAH SEMPURNA ---
                     Navigator.pushAndRemoveUntil(
                       context,
                       MaterialPageRoute(builder: (context) => const LoginScreen()),
-                      (route) => false,
+                      (route) => false, // Ini yang bikin tidak bisa di-back
                     );
                   }
                 },

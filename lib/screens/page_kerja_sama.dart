@@ -19,12 +19,11 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
-  // State untuk Filter Lanjutan (Bottom Sheet)
   List<String> _selectedStatusFilter = []; 
   List<String> _selectedPlatformFilter = []; 
 
   bool _isLoading = true;
-  List<Map<String, dynamic>> _dealsData = []; // Data asli dari API
+  List<Map<String, dynamic>> _dealsData = []; 
 
   @override
   void initState() {
@@ -32,7 +31,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     _fetchDeals(); 
   }
 
-  // --- FUNGSI FETCH API ---
   Future<void> _fetchDeals() async {
     setState(() => _isLoading = true);
 
@@ -48,8 +46,12 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
         setState(() {
           _dealsData = data.map((item) {
             int step = int.tryParse(item['progress_step'].toString()) ?? 0;
+            
+            // PERBAIKAN: Konversi is_archived agar aman dari tipe String maupun Int dari MySQL
+            bool isArchived = item['is_archived']?.toString() == '1' || item['is_archived'] == 1;
+
             return {
-              'id': item['id'], // Simpan ID untuk hapus/arsip
+              'id': item['id'], 
               'data': KerjaSama(
                 brandName: item['brand_name'] ?? 'Unknown',
                 campaignName: item['campaign_name'] ?? 'Tanpa Judul',
@@ -62,7 +64,7 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
               'paymentAmount': item['payment_amount'] ?? 'Rp 0',
               'platforms': [item['platform'] ?? 'TikTok'], 
               'progressStep': step, 
-              'isArchived': item['is_archived'] == 1, // Konversi 1/0 ke boolean
+              'isArchived': isArchived, 
             };
           }).toList();
         });
@@ -74,10 +76,11 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     }
   }
 
-  // --- LOGIKA FILTER LOKAL (SANGAT CEPAT & RESPONSIF) ---
+  // --- LOGIKA FILTER LOKAL (SUDAH DISEMPURNAKAN) ---
   List<Map<String, dynamic>> get _filteredData {
     return _dealsData.where((item) {
       final data = item['data'] as KerjaSama;
+      final isArchived = item['isArchived'] as bool;
       
       // 1. Filter Search Bar
       final matchesSearch = data.brandName.toLowerCase().contains(_searchQuery.toLowerCase()) || 
@@ -85,16 +88,27 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
       if (!matchesSearch) return false;
 
       // 2. Filter Sub (Aktif, Selesai, Arsip)
-      if (_activeSubFilter == 'Aktif' && (data.status == 'Selesai' || item['isArchived'] == true)) return false;
-      if (_activeSubFilter == 'Selesai' && (data.status != 'Selesai' || item['isArchived'] == true)) return false;
-      if (_activeSubFilter == 'Arsip' && item['isArchived'] != true) return false;
+      if (_activeSubFilter == 'Aktif' && (data.status == 'Selesai' || isArchived)) return false;
+      if (_activeSubFilter == 'Selesai' && (data.status != 'Selesai' || isArchived)) return false;
+      if (_activeSubFilter == 'Arsip' && !isArchived) return false;
 
-      // 3. Filter Lanjutan (Status)
+      // 3. FILTER ATAS (Semua, Bola di aku, Aktif, Deadline dekat)
+      if (_activeFilter == 'Aktif') {
+        if (data.status == 'Selesai' || isArchived) return false;
+      } else if (_activeFilter == 'Bola di aku') {
+        // Logika: Tampilkan yang statusnya 'Menunggu' atau 'Revisi' (Bola di user)
+        if (data.status != 'Menunggu' && data.status != 'Revisi') return false;
+      } else if (_activeFilter == 'Deadline dekat') {
+        // Logika: Tampilkan yang punya deadline dan belum selesai
+        if (data.deadline == '-' || data.deadline == 'Tanpa Deadline' || data.status == 'Selesai') return false;
+      }
+
+      // 4. Filter Lanjutan (Status)
       if (_selectedStatusFilter.isNotEmpty && !_selectedStatusFilter.contains(data.status)) return false;
 
-      // 4. Filter Lanjutan (Platform)
+      // 5. Filter Lanjutan (Platform)
       if (_selectedPlatformFilter.isNotEmpty) {
-        bool hasPlatform = item['platforms'].any((p) => _selectedPlatformFilter.contains(p));
+        bool hasPlatform = (item['platforms'] as List).any((p) => _selectedPlatformFilter.contains(p));
         if (!hasPlatform) return false;
       }
       
@@ -102,7 +116,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     }).toList();
   }
 
-  // Hitung jumlah data untuk masing-masing tab
   int _getCount(String type) {
     if (type == 'Aktif') return _dealsData.where((e) => (e['data'] as KerjaSama).status != 'Selesai' && e['isArchived'] != true).length;
     if (type == 'Selesai') return _dealsData.where((e) => (e['data'] as KerjaSama).status == 'Selesai' && e['isArchived'] != true).length;
@@ -110,7 +123,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     return 0;
   }
 
-  // --- DIALOG HAPUS / ARSIP (SEKARANG MENGEMBALIKAN STRING) ---
   Future<String?> _showDeleteConfirmation(BuildContext context, KerjaSama data) {
     return showDialog<String>(
       context: context,
@@ -124,7 +136,7 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () => Navigator.pop(context, 'hapus'), // Kembalikan 'hapus'
+                onPressed: () => Navigator.pop(context, 'hapus'),
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD9534F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 child: const Text('Hapus Permanen', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
               ),
@@ -133,7 +145,7 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () => Navigator.pop(context, 'arsip'), // Kembalikan 'arsip'
+                onPressed: () => Navigator.pop(context, 'arsip'),
                 style: ElevatedButton.styleFrom(backgroundColor: AppColors.mintGreen.withValues(alpha: 0.5), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 child: const Text('Arsipkan', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
               ),
@@ -148,7 +160,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     );
   }
 
-  // --- FUNGSI EKSEKUSI HAPUS / ARSIP KE DATABASE ---
   Future<void> _executeAction(int id, String action) async {
     try {
       await http.post(
@@ -156,13 +167,12 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
         headers: {"Content-Type": "application/json"},
         body: jsonEncode({"id": id, "action": action}),
       );
-      _fetchDeals(); // Refresh data dari DB setelah aksi
+      _fetchDeals();
     } catch (e) {
       print("Error action: $e");
     }
   }
 
-  // --- BOTTOM SHEET FILTER LANJUTAN (BISA DIKLIK) ---
   void _showFilterBottomSheet() {
     List<String> tempStatus = List.from(_selectedStatusFilter);
     List<String> tempPlatform = List.from(_selectedPlatformFilter);
@@ -264,6 +274,8 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        // --- PERBAIKAN: MENGHILANGKAN TOMBOL BACK KE SPLASH SCREEN ---
+        automaticallyImplyLeading: false,
         backgroundColor: AppColors.background,
         elevation: 0,
         title: const Text('Kerja Sama', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 22, fontFamily: 'Serif')),
@@ -286,7 +298,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
       ),
       body: Column(
         children: [
-          // Search Bar
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             child: Container(
@@ -303,7 +314,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             ),
           ),
 
-          // Filter Utama
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -317,7 +327,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             ),
           ),
 
-          // Sub Filter (Sekarang Angkanya Dinamis)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Row(
@@ -334,7 +343,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             ),
           ),
           
-          // Info Jumlah Data
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Row(
@@ -347,7 +355,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             ),
           ),
 
-          // List Data / Loading / Empty State
           Expanded(
             child: _isLoading 
               ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
@@ -435,7 +442,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     );
   }
 
-  // --- KARTU SWIPE (TERHUBUNG KE DATABASE) ---
   Widget _buildSwipeableCard(BuildContext context, Map<String, dynamic> item) {
     final data = item['data'] as KerjaSama;
     
@@ -445,23 +451,18 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
       secondaryBackground: _buildSwipeBackground(Alignment.centerRight, AppColors.mintGreen, Icons.archive, 'Arsip'),
       
       confirmDismiss: (direction) async {
-        // Panggil dialog
         final action = await _showDeleteConfirmation(context, data);
-        
         if (action == 'hapus') {
-          // Jika pilih hapus, kirim API hapus lalu return true (kartu hilang)
           await _executeAction(item['id'], 'hapus');
           return true;
         } else if (action == 'arsip') {
-          // Jika pilih arsip, kirim API arsip lalu return true (kartu hilang dari tab aktif)
           await _executeAction(item['id'], 'arsip');
           return true;
         }
-        return false; // Batal, kartu kembali
+        return false; 
       },
       
       onDismissed: (direction) {
-        // Update UI lokal tanpa nunggu fetch ulang
         setState(() => _dealsData.remove(item));
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${data.brandName} berhasil diproses'), backgroundColor: AppColors.textPrimary));
       },
@@ -494,7 +495,7 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
                           Text(data.campaignName, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                           const SizedBox(height: 6),
                           Row(
-                            children: item['platforms'].map<Widget>((platform) {
+                            children: (item['platforms'] as List).map<Widget>((platform) {
                               return Container(
                                 margin: const EdgeInsets.only(right: 4), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(4)),

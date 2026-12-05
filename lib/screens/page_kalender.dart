@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http; // IMPORT BARU
-import 'dart:convert'; // IMPORT BARU
-import 'package:shared_preferences/shared_preferences.dart'; // IMPORT BARU
+import 'package:http/http.dart' as http; 
+import 'dart:convert'; 
+import 'package:shared_preferences/shared_preferences.dart'; 
 import '../utils/app_colors.dart';
 
 class PageKalender extends StatefulWidget {
@@ -12,21 +12,18 @@ class PageKalender extends StatefulWidget {
 }
 
 class _PageKalenderState extends State<PageKalender> {
-  // State untuk menyimpan tanggal yang dipilih
   DateTime _selectedDate = DateTime.now();
   DateTime _currentMonth = DateTime.now();
 
-  // --- STATE BARU UNTUK DATA DATABASE ---
   bool _isLoading = true;
   List<Map<String, dynamic>> _events = []; 
 
   @override
   void initState() {
     super.initState();
-    _fetchCalendarData(); // Panggil data dari API
+    _fetchCalendarData(); 
   }
 
-  // --- FUNGSI MENGAMBIL DATA DARI DATABASE ---
   Future<void> _fetchCalendarData() async {
     setState(() => _isLoading = true);
     
@@ -45,18 +42,15 @@ class _PageKalenderState extends State<PageKalender> {
         List<Map<String, dynamic>> fetchedEvents = [];
 
         for (var deal in deals) {
-          // Abaikan yang diarsipkan
           if (deal['is_archived'].toString() == '1') continue;
 
-          // Gunakan "Fungsi Ajaib" untuk membaca teks deadline menjadi tanggal
           DateTime? parsedDate = _parseDeadlineToDate(deal['deadline']?.toString() ?? '');
 
-          // Jika tanggal berhasil dibaca, masukkan ke list
           if (parsedDate != null) {
             fetchedEvents.add({
               'date': parsedDate,
               'title': '${deal['campaign_name']} (${deal['brand_name']})',
-              'time': '18.00', // Dummy time karena DB belum ada jam
+              'time': '18.00', 
               'type': 'Deadline',
               'color': deal['status'] == 'Selesai' ? AppColors.mintGreen : AppColors.primary,
               'brand': deal['brand_name']
@@ -77,11 +71,9 @@ class _PageKalenderState extends State<PageKalender> {
     }
   }
 
-  // --- FUNGSI AJAIB: MENGUBAH TEKS MENJADI TANGGAL ---
   DateTime? _parseDeadlineToDate(String text) {
     if (text.isEmpty || text.toLowerCase().contains('tanpa')) return null;
 
-    // Cari pola seperti "20 Nov" atau "4 Des"
     RegExp regExp = RegExp(r'(\d+)\s*(Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)', caseSensitive: false);
     var match = regExp.firstMatch(text);
 
@@ -95,14 +87,11 @@ class _PageKalenderState extends State<PageKalender> {
       };
       
       int month = months[monthStr] ?? DateTime.now().month;
-      
-      // Asumsi tahun berjalan
       return DateTime(DateTime.now().year, month, day);
     }
-    return null; // Jika format tidak dikenali
+    return null; 
   }
 
-  // Fungsi untuk mengecek apakah suatu tanggal punya event
   bool _hasEvent(DateTime date) {
     return _events.any((event) => 
       event['date'].day == date.day && 
@@ -111,7 +100,6 @@ class _PageKalenderState extends State<PageKalender> {
     );
   }
 
-  // Fungsi untuk mendapatkan warna dot event pertama di tanggal tersebut
   Color? _getEventColor(DateTime date) {
     try {
       final event = _events.firstWhere((event) => 
@@ -125,18 +113,15 @@ class _PageKalenderState extends State<PageKalender> {
     }
   }
 
-  // Mendapatkan jumlah hari dalam bulan ini
   int _getDaysInMonth(DateTime month) {
     return DateTime(month.year, month.month + 1, 0).day;
   }
 
-  // Mendapatkan hari pertama dalam bulan (1 = Senin, 7 = Minggu)
   int _getFirstWeekday(DateTime month) {
     int weekday = DateTime(month.year, month.month, 1).weekday;
     return weekday; 
   }
 
-  // List nama bulan
   final List<String> _months = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
@@ -144,7 +129,6 @@ class _PageKalenderState extends State<PageKalender> {
 
   @override
   Widget build(BuildContext context) {
-    // Filter event berdasarkan tanggal yang dipilih
     final selectedEvents = _events.where((event) => 
       event['date'].day == _selectedDate.day && 
       event['date'].month == _selectedDate.month && 
@@ -154,6 +138,8 @@ class _PageKalenderState extends State<PageKalender> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        // --- PERBAIKAN: HILANGKAN TOMBOL BACK KE HALAMAN UTAMA ---
+        automaticallyImplyLeading: false, 
         title: const Text(
           'Kalender', 
           style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18)
@@ -162,7 +148,6 @@ class _PageKalenderState extends State<PageKalender> {
         elevation: 0,
         centerTitle: true,
         actions: [
-          // TOMBOL REFRESH TAMBAHAN
           IconButton(
             icon: const Icon(Icons.refresh, color: AppColors.textPrimary),
             onPressed: _fetchCalendarData,
@@ -170,10 +155,9 @@ class _PageKalenderState extends State<PageKalender> {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.only(left: 20, right: 20, bottom: 120), // Spasi bawah untuk navbar
+        padding: const EdgeInsets.only(left: 20, right: 20, bottom: 120),
         child: Column(
           children: [
-            // --- HEADER BULAN & TAHUN ---
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -201,7 +185,6 @@ class _PageKalenderState extends State<PageKalender> {
             ),
             const SizedBox(height: 10),
 
-            // --- HARI DALAM SEMINGGU ---
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: const [
@@ -216,12 +199,10 @@ class _PageKalenderState extends State<PageKalender> {
             ),
             const SizedBox(height: 10),
 
-            // --- GRID KALENDER ---
             _buildCalendarGrid(),
             
             const SizedBox(height: 24),
 
-            // --- LEGEND WARNA ---
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -237,7 +218,6 @@ class _PageKalenderState extends State<PageKalender> {
             const Divider(),
             const SizedBox(height: 16),
 
-            // --- JADWAL HARI INI ---
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -250,7 +230,6 @@ class _PageKalenderState extends State<PageKalender> {
             ),
             const SizedBox(height: 16),
 
-            // --- LIST JADWAL / LOADING ---
             if (_isLoading)
               const Center(
                 child: Padding(
@@ -279,7 +258,6 @@ class _PageKalenderState extends State<PageKalender> {
     );
   }
 
-  // --- WIDGET GRID KALENDER ---
   Widget _buildCalendarGrid() {
     int daysInMonth = _getDaysInMonth(_currentMonth);
     int firstWeekday = _getFirstWeekday(_currentMonth);
@@ -344,7 +322,6 @@ class _PageKalenderState extends State<PageKalender> {
     );
   }
 
-  // --- WIDGET LEGEND ---
   Widget _buildLegend(Color color, String label) {
     return Row(
       children: [
@@ -355,7 +332,6 @@ class _PageKalenderState extends State<PageKalender> {
     );
   }
 
-  // --- WIDGET KARTU JADWAL ---
   Widget _buildEventCard(Map<String, dynamic> event) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
