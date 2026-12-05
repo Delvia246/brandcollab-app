@@ -8,7 +8,6 @@ import 'page_pembayaran.dart';
 import 'page_profil.dart';
 
 class MainNavigation extends StatefulWidget {
-  // TAMBAHAN: Menerima data dari halaman Login
   final String namaUser;
   final String usernameUser;
 
@@ -25,16 +24,17 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
 
-  // TAMBAHAN: Menggunakan 'late final' agar bisa mengakses data dari 'widget'
+  // --- TAMBAHAN BARU: Kunci untuk memanggil refresh di halaman pembayaran ---
+  final GlobalKey<PagePembayaranState> _paymentKey = GlobalKey<PagePembayaranState>();
+
   late final List<Widget> _pages = [
-    // Kirim nama ke Halaman Hari Ini
     PageHariIni(namaUser: widget.namaUser),
     
     const PageKerjaSama(),
     const PageKalender(),
-    const PagePembayaran(),
+    // --- TAMBAHAN BARU: Memasang kunci di sini ---
+    PagePembayaran(key: _paymentKey), 
     
-    // Kirim nama dan username ke Halaman Profil
     PageProfil(
       namaUser: widget.namaUser, 
       usernameUser: widget.usernameUser
@@ -52,14 +52,14 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBody: true, // Agar background tembus ke navbar
+      extendBody: true, 
       body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.only(left: 20, right: 20, bottom: 24),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(40),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10), // Efek Blur Kaca iOS
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10), 
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
               decoration: BoxDecoration(
@@ -73,7 +73,14 @@ class _MainNavigationState extends State<MainNavigation> {
                 children: List.generate(_navItems.length, (index) {
                   final isActive = _selectedIndex == index;
                   return GestureDetector(
-                    onTap: () => setState(() => _selectedIndex = index),
+                    onTap: () {
+                      setState(() => _selectedIndex = index);
+                      
+                      // --- TAMBAHAN BARU: Paksa refresh jika yang diklik Pembayaran (index 3) ---
+                      if (index == 3) {
+                        _paymentKey.currentState?.refreshData();
+                      }
+                    },
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 300),
                       curve: Curves.easeOutCubic,

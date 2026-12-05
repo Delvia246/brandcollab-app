@@ -10,10 +10,12 @@ class PagePembayaran extends StatefulWidget {
   const PagePembayaran({super.key});
 
   @override
-  State<PagePembayaran> createState() => _PagePembayaranState();
+  // UBAH DISINI: Menghapus underscore (_) agar bisa diakses dari luar
+  PagePembayaranState createState() => PagePembayaranState(); 
 }
 
-class _PagePembayaranState extends State<PagePembayaran> {
+// UBAH DISINI: Menghapus underscore (_) di class name
+class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObserver {
   String _activeFilter = 'Semua';
 
   bool _isLoading = true;
@@ -29,7 +31,26 @@ class _PagePembayaranState extends State<PagePembayaran> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this); 
     _fetchPayments(); 
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _fetchPayments();
+    }
+  }
+
+  // --- TAMBAHAN BARU: Fungsi ini akan dipanggil dari main_navigation ---
+  void refreshData() {
+    _fetchPayments();
   }
 
   Future<void> _fetchPayments() async {
@@ -221,7 +242,6 @@ class _PagePembayaranState extends State<PagePembayaran> {
                     context,
                     MaterialPageRoute(
                       builder: (context) => DetailPendapatanScreen(
-                        // --- PERBAIKAN: HAPUS .toInt() ---
                         totalPendapatan: _totalPendapatan,
                         totalLunas: _totalLunas,
                       ),
@@ -351,7 +371,6 @@ class _PagePembayaranState extends State<PagePembayaran> {
   }
 
   Widget _buildPaymentCard(Map<String, dynamic> pay) {
-    // --- PERBAIKAN: Ubah pay['id'] ke int dengan aman ---
     int currentDealId = int.tryParse(pay['id'].toString()) ?? 0;
     bool isThisCardLoading = _isProcessingPayment && _processingDealId == currentDealId;
 
@@ -418,7 +437,6 @@ class _PagePembayaranState extends State<PagePembayaran> {
                   child: ElevatedButton(
                     onPressed: isThisCardLoading ? null : () {
                       double amount = _parseRupiah(pay['amount'].toString());
-                      // --- PERBAIKAN: Kirim currentDealId yang sudah berupa int ---
                       if (amount > 0 && currentDealId > 0) {
                         _bayarMidtrans(pay['brand'], amount, currentDealId);
                       } else {

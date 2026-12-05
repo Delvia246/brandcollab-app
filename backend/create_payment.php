@@ -25,6 +25,10 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
             'order_id' => $order_id,
             'gross_amount' => $gross_amount,
         ),
+        // --- TAMBAHAN BARU: Agar kembali ke Flutter ---
+        'callbacks' => array(
+            'finish' => 'http://localhost:54735' 
+        )
     );
 
     $curl = curl_init();
