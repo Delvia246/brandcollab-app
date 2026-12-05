@@ -72,7 +72,9 @@ class _LoginScreenState extends State<LoginScreen> {
       if (data['status'] == 'success') {
         String namaUser = data['user']['nama'] ?? 'Kreator';
         String usernameUser = data['user']['username'] ?? 'user';
-        int userId = data['user']['id'];
+        
+        // --- PERBAIKAN: Mencegah error tipe data String ke Int ---
+        int userId = int.tryParse(data['user']['id'].toString()) ?? 0;
         
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('user_nama', namaUser);
@@ -152,7 +154,9 @@ class _LoginScreenState extends State<LoginScreen> {
       if (data['status'] == 'success') {
         String namaUser = data['nama'] ?? 'Kreator';
         String usernameUser = data['username'] ?? 'user';
-        int userId = data['user_id'];
+        
+        // --- PERBAIKAN: Mencegah error tipe data String ke Int ---
+        int userId = int.tryParse(data['user_id'].toString()) ?? 0;
         
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('user_nama', namaUser);
