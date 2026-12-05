@@ -364,6 +364,7 @@ class _PageHariIniState extends State<PageHariIni> {
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(bottom: 90.0),
         child: FloatingActionButton(
+          heroTag: 'fab_hari_ini', // <--- INI TAMBAHANNYA (1 BARIS SAJA)
           onPressed: _showAddMenu,
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,

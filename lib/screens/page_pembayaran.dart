@@ -351,7 +351,9 @@ class _PagePembayaranState extends State<PagePembayaran> {
   }
 
   Widget _buildPaymentCard(Map<String, dynamic> pay) {
-    bool isThisCardLoading = _isProcessingPayment && _processingDealId == pay['id'];
+    // --- PERBAIKAN: Ubah pay['id'] ke int dengan aman ---
+    int currentDealId = int.tryParse(pay['id'].toString()) ?? 0;
+    bool isThisCardLoading = _isProcessingPayment && _processingDealId == currentDealId;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -416,11 +418,12 @@ class _PagePembayaranState extends State<PagePembayaran> {
                   child: ElevatedButton(
                     onPressed: isThisCardLoading ? null : () {
                       double amount = _parseRupiah(pay['amount'].toString());
-                      if (amount > 0) {
-                        _bayarMidtrans(pay['brand'], amount, pay['id']);
+                      // --- PERBAIKAN: Kirim currentDealId yang sudah berupa int ---
+                      if (amount > 0 && currentDealId > 0) {
+                        _bayarMidtrans(pay['brand'], amount, currentDealId);
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Nominal tidak valid untuk pembayaran.'), backgroundColor: Colors.red),
+                          const SnackBar(content: Text('Nominal atau ID tidak valid untuk pembayaran.'), backgroundColor: Colors.red),
                         );
                       }
                     },
