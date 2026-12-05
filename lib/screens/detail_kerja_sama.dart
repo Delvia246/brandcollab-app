@@ -146,7 +146,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
+      length: 8, // DIUBAH DARI 5 MENJADI 8 KARENA ADA TAB BARU
       child: Scaffold(
         backgroundColor: AppColors.background, 
         appBar: AppBar(
@@ -181,7 +181,16 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             indicatorWeight: 2,
             tabAlignment: TabAlignment.start,
             tabs: const [
-              Tab(text: 'Taks'), Tab(text: 'Revisi'), Tab(text: 'Konten'), Tab(text: 'Pembayaran'), Tab(text: 'Aktivitas'),
+              // 3 TAB BARU DITAMBAHKAN DI SINI
+              Tab(text: 'Ringkasan'),
+              Tab(text: 'Brief'),
+              Tab(text: 'Sample'),
+              // 5 TAB ASLI MILIKMU
+              Tab(text: 'Taks'), 
+              Tab(text: 'Revisi'), 
+              Tab(text: 'Konten'), 
+              Tab(text: 'Pembayaran'), 
+              Tab(text: 'Aktivitas'),
             ],
           ),
         ),
@@ -258,11 +267,14 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             Expanded(
               child: TabBarView(
                 children: [
-                  _buildTabTaks(), // Tab Taks fungsional
-                  _buildTabRevisi(), // Tab Revisi fungsional
-                  _buildTabKonten(), // Tab Konten fungsional
-                  _buildTabPembayaran(), // Tab Pembayaran real-time
-                  _buildTabAktivitas(), // Timeline
+                  _buildTabRingkasan(), // TAB BARU
+                  _buildTabBrief(),     // TAB BARU
+                  _buildTabSample(),    // TAB BARU
+                  _buildTabTaks(),      // TAB ASLI
+                  _buildTabRevisi(),    // TAB ASLI
+                  _buildTabKonten(),    // TAB ASLI
+                  _buildTabPembayaran(),// TAB ASLI
+                  _buildTabAktivitas(), // TAB ASLI
                 ],
               ),
             ),
@@ -273,7 +285,69 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   // ==========================================
-  // TAB TAKS
+  // TAB BARU: RINGKASAN (Sesuai Desain)
+  // ==========================================
+  Widget _buildTabRingkasan() {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text('Info kerja sama', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Brand', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                  Text(widget.data.brandName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Campaign', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                  Text(widget.data.campaignName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Nilai Fee', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                  const Text('Rp 3.500.000', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                ],
+              ),
+            ],
+          ),
+        )
+      ],
+    );
+  }
+
+  // ==========================================
+  // TAB BARU: BRIEF
+  // ==========================================
+  Widget _buildTabBrief() {
+    return const Center(
+      child: Text('Detail Brief Campaign di sini', style: TextStyle(color: AppColors.textSecondary)),
+    );
+  }
+
+  // ==========================================
+  // TAB BARU: SAMPLE
+  // ==========================================
+  Widget _buildTabSample() {
+    return const Center(
+      child: Text('Status Sample Produk di sini', style: TextStyle(color: AppColors.textSecondary)),
+    );
+  }
+
+  // ==========================================
+  // TAB TAKS (KODE ASLI KAMU - UTUH)
   // ==========================================
   Widget _buildTabTaks() {
     return ListView.builder(
@@ -324,7 +398,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   // ==========================================
-  // TAB REVISI
+  // TAB REVISI (KODE ASLI KAMU - UTUH)
   // ==========================================
   Widget _buildTabRevisi() {
     return ListView(
@@ -363,7 +437,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   // ==========================================
-  // TAB KONTEN
+  // TAB KONTEN (KODE ASLI KAMU - UTUH)
   // ==========================================
   Widget _buildTabKonten() {
     return ListView(
@@ -404,7 +478,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   // ==========================================
-  // TAB PEMBAYARAN (UPGRADE!)
+  // TAB PEMBAYARAN (KODE ASLI KAMU - UTUH)
   // ==========================================
   Widget _buildTabPembayaran() {
     return Column(
@@ -461,7 +535,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   // ==========================================
-  // TAB AKTIVITAS
+  // TAB AKTIVITAS (KODE ASLI KAMU - UTUH)
   // ==========================================
   Widget _buildTabAktivitas() {
     return ListView(
