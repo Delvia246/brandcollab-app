@@ -181,14 +181,59 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
                 ),
                 body: InAppWebView(
                   initialUrlRequest: URLRequest(url: WebUri(data['redirect_url'])),
+                  
+                  // 1. Cegat jika ada URL yang mengarah ke status sukses
+                  shouldOverrideUrlLoading: (controller, navigationAction) async {
+                    final uri = navigationAction.request.url;
+                    if (uri != null) {
+                      if (uri.toString().contains('transaction_status=settlement') || 
+                          uri.toString().contains('status_code=200')) {
+                        if (mounted) {
+                          Navigator.pop(context); 
+                          _fetchPayments(); 
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Pembayaran Berhasil!'), backgroundColor: Colors.green),
+                          );
+                        }
+                        return NavigationActionPolicy.CANCEL; 
+                      }
+                    }
+                    return NavigationActionPolicy.ALLOW;
+                  },
+
+                  // 2. Deteksi halaman "Payment successful" dan tutup otomatis
                   onLoadStop: (controller, url) async {
-                    // Jika URL mengandung status settlement atau 200, berarti sukses!
-                    if (url != null && (url.toString().contains('transaction_status=settlement') || url.toString().contains('status_code=200'))) {
-                      Navigator.pop(context); // Tutup WebView
-                      _fetchPayments(); // Refresh data dari database
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Pembayaran Berhasil!'), backgroundColor: Colors.green),
-                      );
+                    if (url != null) {
+                      // Jika URL mengandung status sukses
+                      if (url.toString().contains('transaction_status=settlement') || url.toString().contains('status_code=200')) {
+                        // Beri jeda 1.5 detik agar user sempat melihat tulisan "Payment successful"
+                        Future.delayed(const Duration(milliseconds: 1500), () {
+                          if (mounted && Navigator.canPop(context)) {
+                            Navigator.pop(context); // Tutup WebView
+                            _fetchPayments(); // Refresh data menjadi Lunas
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Pembayaran Berhasil!'), backgroundColor: Colors.green),
+                            );
+                          }
+                        });
+                      } else {
+                        // Trik tambahan: Cek teks di dalam halaman jika URL tidak jelas
+                        String? result = await controller.evaluateJavascript(
+                          source: "document.body.innerText.includes('Payment successful') || document.body.innerText.includes('You can now close this page')"
+                        );
+                        
+                        if (result == 'true') {
+                          Future.delayed(const Duration(milliseconds: 1500), () {
+                            if (mounted && Navigator.canPop(context)) {
+                              Navigator.pop(context);
+                              _fetchPayments();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Pembayaran Berhasil!'), backgroundColor: Colors.green),
+                              );
+                            }
+                          });
+                        }
+                      }
                     }
                   },
                 ),
