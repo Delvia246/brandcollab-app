@@ -61,11 +61,21 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
     final prefs = await SharedPreferences.getInstance();
     int userId = prefs.getInt('user_id') ?? 1;
 
+    // --- X-RAY: Cek ID User yang sedang login ---
+    print("=========================================");
+    print("MENGAMBIL DATA PEMBAYARAN UNTUK USER ID: $userId");
+    // ---------------------------------------------
+
     try {
       final response = await http.get(
         Uri.parse('http://localhost/brandcollab-app/backend/get_deals.php?user_id=$userId')
       );
       
+      // --- X-RAY: Cek respon dari PHP ---
+      print("RESPON DARI SERVER: ${response.body}");
+      print("=========================================");
+      // ----------------------------------
+
       final data = jsonDecode(response.body);
 
       if (data['status'] == 'success') {
@@ -111,6 +121,10 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
           _totalPending = totalPending;
           _isLoading = false;
         });
+      } else {
+        // --- X-RAY: Tampilkan pesan error dari PHP jika gagal ---
+        print("ERROR DARI PHP: ${data['message']}");
+        setState(() => _isLoading = false);
       }
     } catch (e) {
       setState(() => _isLoading = false);
