@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'dart:async'; // TAMBAHAN UNTUK TIMER
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/app_colors.dart';
 import 'detail_pendapatan_screen.dart'; 
-// TAMBAHKAN IMPORT INI
 import 'package:flutter_inappwebview/flutter_inappwebview.dart'; 
 
 class PagePembayaran extends StatefulWidget {
@@ -26,6 +26,9 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
 
   bool _isProcessingPayment = false;
   int? _processingDealId;
+  
+  // TAMBAHAN: Timer untuk cek status otomatis
+  Timer? _pollingTimer; 
 
   @override
   void initState() {
@@ -37,6 +40,7 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pollingTimer?.cancel(); // Matikan timer saat halaman ditutup
     super.dispose();
   }
 
@@ -145,7 +149,43 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
     return 'Rp $result';
   }
 
-  // --- FUNGSI BARU: MENGGUNAKAN INAPPWEBVIEW ---
+  // --- TAMBAHAN: Fungsi untuk cek status ke database tiap 3 detik ---
+  void _startPolling(int dealId) {
+    _pollingTimer?.cancel();
+    _pollingTimer = Timer.periodic(const Duration(seconds: 3), (timer) async {
+      final prefs = await SharedPreferences.getInstance();
+      int userId = prefs.getInt('user_id') ?? 1;
+
+      try {
+        final response = await http.get(
+          Uri.parse('http://localhost/brandcollab-app/backend/get_deals.php?user_id=$userId')
+        );
+        final data = jsonDecode(response.body);
+        
+        if (data['status'] == 'success') {
+          List deals = data['data'];
+          for (var deal in deals) {
+            if (deal['id'].toString() == dealId.toString()) {
+              if (deal['payment_status'] == 'Lunas') {
+                timer.cancel(); // Hentikan timer
+                if (mounted && Navigator.canPop(context)) {
+                  Navigator.pop(context); // Tutup WebView paksa
+                  _fetchPayments(); // Refresh data
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Pembayaran Berhasil!'), backgroundColor: Colors.green),
+                  );
+                }
+                break;
+              }
+            }
+          }
+        }
+      } catch (e) {
+        // Abaikan error saat polling
+      }
+    });
+  }
+
   Future<void> _bayarMidtrans(String brandName, double amount, int dealId) async {
     setState(() {
       _isProcessingPayment = true;
@@ -168,8 +208,10 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
       final data = jsonDecode(response.body);
       
       if (data['redirect_url'] != null) {
-        // --- MUNCULKAN JENDELA MENGAMBANG WEBVIEW ---
         if (mounted) {
+          // Mulai pantau status pembayaran
+          _startPolling(dealId);
+
           Navigator.push(
             context,
             MaterialPageRoute(
@@ -178,68 +220,26 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
                   title: const Text('Pembayaran Midtrans'),
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
+                  // Tambah tombol X untuk nutup manual jika user mau batal
+                  leading: IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      _pollingTimer?.cancel();
+                      Navigator.pop(context);
+                      _fetchPayments();
+                    },
+                  ),
                 ),
                 body: InAppWebView(
                   initialUrlRequest: URLRequest(url: WebUri(data['redirect_url'])),
-                  
-                  // 1. Cegat jika ada URL yang mengarah ke status sukses
-                  shouldOverrideUrlLoading: (controller, navigationAction) async {
-                    final uri = navigationAction.request.url;
-                    if (uri != null) {
-                      if (uri.toString().contains('transaction_status=settlement') || 
-                          uri.toString().contains('status_code=200')) {
-                        if (mounted) {
-                          Navigator.pop(context); 
-                          _fetchPayments(); 
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Pembayaran Berhasil!'), backgroundColor: Colors.green),
-                          );
-                        }
-                        return NavigationActionPolicy.CANCEL; 
-                      }
-                    }
-                    return NavigationActionPolicy.ALLOW;
-                  },
-
-                  // 2. Deteksi halaman "Payment successful" dan tutup otomatis
-                  onLoadStop: (controller, url) async {
-                    if (url != null) {
-                      // Jika URL mengandung status sukses
-                      if (url.toString().contains('transaction_status=settlement') || url.toString().contains('status_code=200')) {
-                        // Beri jeda 1.5 detik agar user sempat melihat tulisan "Payment successful"
-                        Future.delayed(const Duration(milliseconds: 1500), () {
-                          if (mounted && Navigator.canPop(context)) {
-                            Navigator.pop(context); // Tutup WebView
-                            _fetchPayments(); // Refresh data menjadi Lunas
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Pembayaran Berhasil!'), backgroundColor: Colors.green),
-                            );
-                          }
-                        });
-                      } else {
-                        // Trik tambahan: Cek teks di dalam halaman jika URL tidak jelas
-                        String? result = await controller.evaluateJavascript(
-                          source: "document.body.innerText.includes('Payment successful') || document.body.innerText.includes('You can now close this page')"
-                        );
-                        
-                        if (result == 'true') {
-                          Future.delayed(const Duration(milliseconds: 1500), () {
-                            if (mounted && Navigator.canPop(context)) {
-                              Navigator.pop(context);
-                              _fetchPayments();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Pembayaran Berhasil!'), backgroundColor: Colors.green),
-                              );
-                            }
-                          });
-                        }
-                      }
-                    }
-                  },
                 ),
               ),
             ),
-          );
+          ).then((_) {
+            // Jika WebView ditutup (baik manual atau otomatis), matikan timer
+            _pollingTimer?.cancel();
+            _fetchPayments();
+          });
         }
       } else {
         String errorMsg = data['error_messages'] != null 
