@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http; 
 import 'dart:convert'; 
-import 'package:shared_preferences/shared_preferences.dart'; // IMPORT BARU
+import 'package:shared_preferences/shared_preferences.dart'; 
+import 'package:google_sign_in/google_sign_in.dart'; 
 import '../utils/app_colors.dart';
 import 'register_screen.dart';
 import 'main_navigation.dart';
@@ -21,6 +22,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+
+  // PASTIKAN CLIENT ID SUDAH KAMU GANTI
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    clientId: '1234567890-abcdefghijklmnop.apps.googleusercontent.com', 
+  );
 
   @override
   void initState() {
@@ -59,51 +65,115 @@ class _LoginScreenState extends State<LoginScreen> {
         }),
       );
 
+      // --- PERBAIKAN: Cek mounted setelah await ---
+      if (!mounted) return; 
+
       final data = jsonDecode(response.body);
 
       if (data['status'] == 'success') {
-        if (mounted) {
-          setState(() => _isLoading = false);
-          
-          // TANGKAP DATA DARI DATABASE
-          String namaUser = data['user']['nama'] ?? 'Kreator';
-          String usernameUser = data['user']['username'] ?? 'user';
-          int userId = data['user']['id'];
-          
-          // --- SIMPAN DATA KE MEMORI HP (SHARED PREFERENCES) ---
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('user_nama', namaUser);
-          await prefs.setString('user_username', usernameUser);
-          await prefs.setBool('is_logged_in', true);
-          await prefs.setInt('user_id', userId);
-          // ------------------------------------------------------
+        String namaUser = data['user']['nama'] ?? 'Kreator';
+        String usernameUser = data['user']['username'] ?? 'user';
+        int userId = data['user']['id'];
+        
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('user_nama', namaUser);
+        await prefs.setString('user_username', usernameUser);
+        await prefs.setBool('is_logged_in', true);
+        await prefs.setInt('user_id', userId);
 
-          // KIRIM KE HALAMAN UTAMA
-          Navigator.pushReplacement(
-            context, 
-            MaterialPageRoute(
-              builder: (context) => MainNavigation(
-                namaUser: namaUser, 
-                usernameUser: usernameUser
-              )
+        // --- PERBAIKAN: Cek mounted sebelum Navigator ---
+        if (!mounted) return; 
+        Navigator.pushReplacement(
+          context, 
+          MaterialPageRoute(
+            builder: (context) => MainNavigation(
+              namaUser: namaUser, 
+              usernameUser: usernameUser
             )
-          );
-        }
+          )
+        );
       } else {
-        if (mounted) {
-          setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal terhubung ke server XAMPP. Pastikan XAMPP nyala.'), backgroundColor: Colors.red),
+          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
         );
       }
+    } catch (e) {
+      // --- PERBAIKAN: Cek mounted di catch ---
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal terhubung ke server XAMPP. Pastikan XAMPP nyala.'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  Future<void> _handleGoogleSignIn() async {
+    setState(() => _isLoading = true);
+    try {
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      
+      // --- PERBAIKAN: Cek mounted setelah await signIn ---
+      if (!mounted) return; 
+
+      if (googleUser == null) {
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final String? idToken = googleAuth.idToken;
+
+      if (idToken == null) {
+        throw Exception("Gagal mendapatkan token dari Google");
+      }
+
+      final response = await http.post(
+        Uri.parse('http://localhost/brandcollab-app/backend/google_login.php'),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({"id_token": idToken}),
+      );
+
+      // --- PERBAIKAN: Cek mounted setelah await http ---
+      if (!mounted) return; 
+
+      final data = jsonDecode(response.body);
+
+      if (data['status'] == 'success') {
+        String namaUser = data['nama'] ?? 'Kreator';
+        String usernameUser = data['username'] ?? 'user';
+        int userId = data['user_id'];
+        
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('user_nama', namaUser);
+        await prefs.setString('user_username', usernameUser);
+        await prefs.setBool('is_logged_in', true);
+        await prefs.setInt('user_id', userId);
+
+        // --- PERBAIKAN: Cek mounted sebelum Navigator ---
+        if (!mounted) return; 
+        Navigator.pushReplacement(
+          context, 
+          MaterialPageRoute(
+            builder: (context) => MainNavigation(
+              namaUser: namaUser, 
+              usernameUser: usernameUser
+            )
+          )
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+        );
+      }
+    } catch (error) {
+      // --- PERBAIKAN: Cek mounted di catch ---
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error Google Login: $error'), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -329,11 +399,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          _buildSocialButton(Icons.g_mobiledata, Colors.blue),
+                          _buildSocialButton(Icons.g_mobiledata, Colors.blue, () => _handleGoogleSignIn()),
                           const SizedBox(width: 20),
-                          _buildSocialButton(Icons.facebook, const Color(0xFF1877F2)),
+                          _buildSocialButton(Icons.facebook, const Color(0xFF1877F2), () {}),
                           const SizedBox(width: 20),
-                          _buildSocialButton(Icons.apple, Colors.black),
+                          _buildSocialButton(Icons.apple, Colors.black, () {}),
                         ],
                       ),
                       const SizedBox(height: 30),
@@ -402,11 +472,11 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildSocialButton(IconData icon, Color color) {
+  Widget _buildSocialButton(IconData icon, Color color, VoidCallback onTap) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () {},
+        onTap: onTap, 
         borderRadius: BorderRadius.circular(16),
         splashColor: color.withValues(alpha: 0.2),
         child: Container(
