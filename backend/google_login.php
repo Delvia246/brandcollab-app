@@ -9,8 +9,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit();
 require_once 'vendor/autoload.php'; // Pastikan sudah install composer google/apiclient
 include 'koneksi.php';
 
-// GANTI DENGAN CLIENT ID KAMU DARI GOOGLE CLOUD
-$client_id = '1234567890-abcdefghijklmnop.apps.googleusercontent.com'; 
+// --- PERBAIKAN: CLIENT ID SUDAH DISESUAIKAN DENGAN FLUTTER ---
+$client_id = '1052121368905-u2j53iees15mg1bvmtbbif8go2gdnq78.apps.googleusercontent.com'; 
 
 $data = json_decode(file_get_contents("php://input"));
 $id_token = $data->id_token ?? '';

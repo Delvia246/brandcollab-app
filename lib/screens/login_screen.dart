@@ -23,9 +23,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
-  // PASTIKAN CLIENT ID SUDAH KAMU GANTI
+  // --- CLIENT ID SUDAH DIMASUKKAN DI SINI ---
   final GoogleSignIn _googleSignIn = GoogleSignIn(
-    clientId: '1234567890-abcdefghijklmnop.apps.googleusercontent.com', 
+    clientId: '1052121368905-u2j53iees15mg1bvmtbbif8go2gdnq78.apps.googleusercontent.com', 
   );
 
   @override
@@ -65,7 +65,6 @@ class _LoginScreenState extends State<LoginScreen> {
         }),
       );
 
-      // --- PERBAIKAN: Cek mounted setelah await ---
       if (!mounted) return; 
 
       final data = jsonDecode(response.body);
@@ -81,7 +80,6 @@ class _LoginScreenState extends State<LoginScreen> {
         await prefs.setBool('is_logged_in', true);
         await prefs.setInt('user_id', userId);
 
-        // --- PERBAIKAN: Cek mounted sebelum Navigator ---
         if (!mounted) return; 
         Navigator.pushReplacement(
           context, 
@@ -99,7 +97,6 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }
     } catch (e) {
-      // --- PERBAIKAN: Cek mounted di catch ---
       if (!mounted) return;
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -108,33 +105,46 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  // --- PERBAIKAN FINAL: LOGIKA GOOGLE SIGN IN ---
   Future<void> _handleGoogleSignIn() async {
     setState(() => _isLoading = true);
     try {
-      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      // 1. Coba signInSilently terlebih dahulu (lebih andal untuk Web)
+      GoogleSignInAccount? googleUser = await _googleSignIn.signInSilently();
       
-      // --- PERBAIKAN: Cek mounted setelah await signIn ---
-      if (!mounted) return; 
-
+      // 2. Jika belum login, baru tampilkan popup signIn
+      googleUser ??= await _googleSignIn.signIn();
+      
       if (googleUser == null) {
         setState(() => _isLoading = false);
-        return;
+        return; 
       }
 
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-      final String? idToken = googleAuth.idToken;
+      // 3. Dapatkan authentication
+      GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      String? idToken = googleAuth.idToken;
 
+      // 4. Jika idToken masih null (masalah umum di Web), lakukan re-autentikasi paksa
       if (idToken == null) {
-        throw Exception("Gagal mendapatkan token dari Google");
+        final reAuthUser = await _googleSignIn.signInSilently(reAuthenticate: true);
+        if (reAuthUser != null) {
+          googleAuth = await reAuthUser.authentication;
+          idToken = googleAuth.idToken;
+        }
       }
 
+      // 5. Jika tetap null, lempar error
+      if (idToken == null) {
+        throw Exception("Gagal mendapatkan ID Token. Pastikan Client ID Web sudah benar.");
+      }
+
+      // --- Kode di bawah ini sama persis seperti aslimu ---
       final response = await http.post(
         Uri.parse('http://localhost/brandcollab-app/backend/google_login.php'),
         headers: {"Content-Type": "application/json"},
         body: jsonEncode({"id_token": idToken}),
       );
 
-      // --- PERBAIKAN: Cek mounted setelah await http ---
       if (!mounted) return; 
 
       final data = jsonDecode(response.body);
@@ -150,7 +160,6 @@ class _LoginScreenState extends State<LoginScreen> {
         await prefs.setBool('is_logged_in', true);
         await prefs.setInt('user_id', userId);
 
-        // --- PERBAIKAN: Cek mounted sebelum Navigator ---
         if (!mounted) return; 
         Navigator.pushReplacement(
           context, 
@@ -167,7 +176,6 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }
     } catch (error) {
-      // --- PERBAIKAN: Cek mounted di catch ---
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error Google Login: $error'), backgroundColor: Colors.red),
