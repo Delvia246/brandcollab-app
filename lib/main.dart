@@ -17,14 +17,16 @@ class BrandCollabApp extends StatelessWidget {
       theme: ThemeData(
         primaryColor: AppColors.primary,
         scaffoldBackgroundColor: AppColors.background,
-        useMaterial3: true, // Menggunakan Material 3 standar Flutter terbaru
+        useMaterial3: true, 
       ),
       // Builder ini berfungsi membatasi lebar layar saat dibuka di Web/Chrome
       builder: (context, child) {
-        return Center(
+        return Container(
+          color: AppColors.background, // Memberi warna pada pinggiran layar web (kiri-kanan)
+          alignment: Alignment.center,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 450),
-            child: child,
+            child: child!, // <--- PERBAIKAN: Tambahkan tanda seru (!) di sini
           ),
         );
       },
