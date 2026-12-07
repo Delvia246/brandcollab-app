@@ -6,7 +6,7 @@ header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit(); }
 
-include 'koneksi.php'; // Pastikan koneksi database
+include 'koneksi.php'; 
 
 $server_key = 'SB-Mid-server-8PTatc_BN1un876TZt28NjzU'; 
 $data = json_decode(file_get_contents("php://input"));
@@ -16,7 +16,13 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
     $gross_amount = (int)$data->gross_amount; 
     $deal_id = $data->deal_id;
 
-    // SIMPAN ORDER ID KE DATABASE SEBELUM KE MIDTRANS
+    // --- TAMBAHAN BARU: Catat transaksi ke tabel payments ---
+    $queryPayment = "INSERT INTO payments (deal_id, midtrans_order_id, amount, status) 
+                     VALUES ('$deal_id', '$order_id', '$gross_amount', 'Pending')";
+    mysqli_query($koneksi, $queryPayment);
+    // ---------------------------------------------------------
+
+    // SIMPAN ORDER ID KE DATABASE SEBELUM KE MIDTRANS (Kode asli kamu, biarkan saja)
     $queryUpdate = "UPDATE deals SET midtrans_order_id = '$order_id' WHERE id = '$deal_id'";
     mysqli_query($koneksi, $queryUpdate);
 
@@ -25,7 +31,6 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
             'order_id' => $order_id,
             'gross_amount' => $gross_amount,
         )
-        // --- BAGIAN CALLBACKS DIHAPUS KARENA SUDAH PAKAI WEBVIEW ---
     );
 
     $curl = curl_init();

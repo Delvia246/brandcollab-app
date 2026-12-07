@@ -27,7 +27,6 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
   bool _isProcessingPayment = false;
   int? _processingDealId;
   
-  // TAMBAHAN: Timer untuk cek status otomatis
   Timer? _pollingTimer; 
 
   @override
@@ -40,7 +39,7 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _pollingTimer?.cancel(); // Matikan timer saat halaman ditutup
+    _pollingTimer?.cancel(); 
     super.dispose();
   }
 
@@ -61,21 +60,11 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
     final prefs = await SharedPreferences.getInstance();
     int userId = prefs.getInt('user_id') ?? 1;
 
-    // --- X-RAY: Cek ID User yang sedang login ---
-    print("=========================================");
-    print("MENGAMBIL DATA PEMBAYARAN UNTUK USER ID: $userId");
-    // ---------------------------------------------
-
     try {
       final response = await http.get(
         Uri.parse('http://localhost/brandcollab-app/backend/get_deals.php?user_id=$userId')
       );
       
-      // --- X-RAY: Cek respon dari PHP ---
-      print("RESPON DARI SERVER: ${response.body}");
-      print("=========================================");
-      // ----------------------------------
-
       final data = jsonDecode(response.body);
 
       if (data['status'] == 'success') {
@@ -95,13 +84,20 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
           totalAll += amount;
           if (status == 'Lunas') {
             totalLunas += amount;
-          } else if (status == 'Menunggu') {
-            totalPending += amount;
+          } else if (status == 'Menunggu' || status == 'DP Lunas') {
+            totalPending += amount; // DP Lunas tetap masuk hitungan pending agar totalnya pas
           }
 
+          // --- TAMBAHAN AMAN: Warna untuk DP Lunas ---
           Color statusColor = AppColors.softYellow; 
-          if (status == 'Lunas') statusColor = AppColors.mintGreen;
-          if (status == 'Belum Ditagih') statusColor = const Color(0xFFFFD6D6);
+          if (status == 'Lunas') {
+            statusColor = AppColors.mintGreen;
+          } else if (status == 'Belum Ditagih') {
+            statusColor = const Color(0xFFFFD6D6);
+          } else if (status == 'DP Lunas') {
+            statusColor = Colors.orangeAccent; // Warna khusus status DP
+          }
+          // ------------------------------------------
 
           fetchedPayments.add({
             'id': item['id'], 
@@ -121,10 +117,6 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
           _totalPending = totalPending;
           _isLoading = false;
         });
-      } else {
-        // --- X-RAY: Tampilkan pesan error dari PHP jika gagal ---
-        print("ERROR DARI PHP: ${data['message']}");
-        setState(() => _isLoading = false);
       }
     } catch (e) {
       setState(() => _isLoading = false);
@@ -163,7 +155,6 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
     return 'Rp $result';
   }
 
-  // --- TAMBAHAN: Fungsi untuk cek status ke database tiap 3 detik ---
   void _startPolling(int dealId) {
     _pollingTimer?.cancel();
     _pollingTimer = Timer.periodic(const Duration(seconds: 3), (timer) async {
@@ -180,11 +171,12 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
           List deals = data['data'];
           for (var deal in deals) {
             if (deal['id'].toString() == dealId.toString()) {
-              if (deal['payment_status'] == 'Lunas') {
-                timer.cancel(); // Hentikan timer
+              // --- TAMBAHAN AMAN: Hentikan polling jika sudah DP Lunas ---
+              if (deal['payment_status'] == 'Lunas' || deal['payment_status'] == 'DP Lunas') {
+                timer.cancel(); 
                 if (mounted && Navigator.canPop(context)) {
-                  Navigator.pop(context); // Tutup WebView paksa
-                  _fetchPayments(); // Refresh data
+                  Navigator.pop(context); 
+                  _fetchPayments(); 
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Pembayaran Berhasil!'), backgroundColor: Colors.green),
                   );
@@ -195,7 +187,7 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
           }
         }
       } catch (e) {
-        // Abaikan error saat polling
+        // Abaikan
       }
     });
   }
@@ -223,7 +215,6 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
       
       if (data['redirect_url'] != null) {
         if (mounted) {
-          // Mulai pantau status pembayaran
           _startPolling(dealId);
 
           Navigator.push(
@@ -234,7 +225,6 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
                   title: const Text('Pembayaran Midtrans'),
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  // Tambah tombol X untuk nutup manual jika user mau batal
                   leading: IconButton(
                     icon: const Icon(Icons.close),
                     onPressed: () {
@@ -250,7 +240,6 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
               ),
             ),
           ).then((_) {
-            // Jika WebView ditutup (baik manual atau otomatis), matikan timer
             _pollingTimer?.cancel();
             _fetchPayments();
           });
