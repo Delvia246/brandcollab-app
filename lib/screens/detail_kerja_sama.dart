@@ -28,7 +28,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     {'title': 'Laporan performa konten', 'date': 'Senin, 8 Des', 'isDone': false},
   ];
 
-  // --- FUNGSI SUBMIT LINK (SUDAH DIPERBAIKI 100% AMAN) ---
+  // --- FUNGSI SUBMIT LINK (KODE ASLIMU - TETAP UTUH) ---
   Future<void> _submitContentLink(int dealId) async {
     final TextEditingController linkController = TextEditingController();
     bool isSubmitting = false;
@@ -85,7 +85,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                         }),
                       );
 
-                      // Cek apakah widget masih ada di layar setelah await
                       if (!context.mounted) return;
 
                       final data = jsonDecode(response.body);
@@ -106,7 +105,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                         );
                       }
                     } catch (e) {
-                      if (!context.mounted) return; // Cek lagi jika error
+                      if (!context.mounted) return; 
                       setStateDialog(() => isSubmitting = false);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
@@ -127,6 +126,55 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
         );
       },
     );
+  }
+
+  // --- FUNGSI BARU: REVIEW KONTEN (BRAND) ---
+  Future<void> _reviewContent(int dealId, String action) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+    );
+
+    try {
+      final response = await http.post(
+        Uri.parse('http://localhost/brandcollab-app/backend/review_content.php'),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "deal_id": dealId,
+          "action": action, // 'approve' atau 'revision'
+        }),
+      );
+
+      if (!mounted) return;
+      Navigator.pop(context); // Tutup loading
+
+      final data = jsonDecode(response.body);
+
+      if (data['status'] == 'success') {
+        setState(() {
+          if (action == 'approve') {
+            _contentStatus = 'Disetujui';
+          } else {
+            _contentStatus = 'Revisi';
+          }
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(data['message']), backgroundColor: Colors.green),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+      );
+    }
   }
 
   void _showCatatPembayaran(BuildContext context) {
@@ -514,43 +562,99 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
+  // --- TAB KONTEN (SUDAH DIPERBARUI DENGAN FITUR REVIEW) ---
   Widget _buildTabKonten() {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        // KONDISI 1: BELUM SUBMIT ATAU REVISI (Tampilan Kreator)
         if (_contentStatus == 'Belum Submit' || _contentStatus == 'Revisi') ...[
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: AppColors.primaryLight,
+              color: _contentStatus == 'Revisi' ? Colors.orange.withValues(alpha: 0.1) : AppColors.primaryLight,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+              border: Border.all(color: _contentStatus == 'Revisi' ? Colors.orange.withValues(alpha: 0.5) : AppColors.primary.withValues(alpha: 0.3)),
             ),
             child: Column(
               children: [
-                const Icon(Icons.cloud_upload_outlined, size: 50, color: AppColors.primary),
+                Icon(
+                  _contentStatus == 'Revisi' ? Icons.warning_amber_rounded : Icons.cloud_upload_outlined, 
+                  size: 50, 
+                  color: _contentStatus == 'Revisi' ? Colors.orange : AppColors.primary
+                ),
                 const SizedBox(height: 16),
-                const Text('Belum ada konten yang disubmit', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary)),
+                Text(
+                  _contentStatus == 'Revisi' ? 'Brand meminta revisi' : 'Belum ada konten yang disubmit',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
+                ),
                 const SizedBox(height: 8),
-                const Text('Silakan submit link postingan TikTok/Instagram kamu agar bisa direview oleh Brand.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                Text(
+                  _contentStatus == 'Revisi' 
+                    ? 'Silakan perbaiki konten sesuai catatan Brand, lalu submit ulang link-nya.'
+                    : 'Silakan submit link postingan TikTok/Instagram kamu agar bisa direview oleh Brand.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                ),
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: () => _submitContentLink(widget.data.id), 
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: _contentStatus == 'Revisi' ? Colors.orange : AppColors.primary,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: const Text('Upload Link Konten', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                    child: Text(
+                      _contentStatus == 'Revisi' ? 'Upload Link Revisi' : 'Upload Link Konten', 
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)
+                    ),
                   ),
                 ),
               ],
             ),
           )
-        ] else ...[
+        ] 
+        // KONDISI 2: MENUNGGU REVIEW (Tampilan Brand)
+        else if (_contentStatus == 'Menunggu Review') ...[
           _buildKontenItem('Konten Kerja Sama', _contentLink, _contentStatus),
+          const SizedBox(height: 20),
+          const Text('Review Konten:', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _reviewContent(widget.data.id, 'revision'),
+                  icon: const Icon(Icons.edit, color: Colors.orange),
+                  label: const Text('Minta Revisi', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    side: const BorderSide(color: Colors.orange),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _reviewContent(widget.data.id, 'approve'),
+                  icon: const Icon(Icons.check, color: Colors.white),
+                  label: const Text('Setujui', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+            ],
+          )
+        ]
+        // KONDISI 3: DISETUJUI (Selesai)
+        else ...[
+          _buildKontenItem('Konten Kerja Sama (Disetujui)', _contentLink, _contentStatus),
         ]
       ],
     );
@@ -568,7 +672,14 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text(status, style: TextStyle(fontSize: 11, color: status == 'Menunggu Review' ? Colors.orange : AppColors.primary, fontWeight: FontWeight.bold)),
+              Text(
+                status, 
+                style: TextStyle(
+                  fontSize: 11, 
+                  color: status == 'Menunggu Review' ? Colors.orange : (status == 'Disetujui' ? AppColors.mintGreen : AppColors.primary), 
+                  fontWeight: FontWeight.bold
+                )
+              ),
             ],
           ),
           const SizedBox(height: 8),
