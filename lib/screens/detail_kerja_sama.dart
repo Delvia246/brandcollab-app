@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http; 
+import 'dart:convert'; 
 import '../utils/app_colors.dart';
 import '../models/kerja_sama_model.dart';
 
@@ -12,18 +14,120 @@ class DetailKerjaSama extends StatefulWidget {
 }
 
 class _DetailKerjaSamaState extends State<DetailKerjaSama> {
-  // Data Dummy untuk Pembayaran (Bisa bertambah otomatis)
+  String _contentLink = ''; 
+  String _contentStatus = 'Belum Submit';
+
   final List<Map<String, dynamic>> _payments = [
     {'title': 'DP 50%', 'nominal': 'Rp 1.750.000', 'status': 'Lunas', 'color': AppColors.mintGreen},
     {'title': 'Pelunasan', 'nominal': 'Rp 1.750.000', 'status': 'Menunggu', 'color': AppColors.softYellow},
   ];
 
-  // Data Dummy untuk Taks (Bisa dicentang)
   final List<Map<String, dynamic>> _tasks = [
     {'title': 'Upload draft video Tiktok 1', 'date': 'Hari ini, 18.00', 'isDone': true},
     {'title': 'Kirim draft ke WhatsApp Brand', 'date': 'Besok, 10.00', 'isDone': false},
     {'title': 'Laporan performa konten', 'date': 'Senin, 8 Des', 'isDone': false},
   ];
+
+  // --- FUNGSI SUBMIT LINK (SUDAH DIPERBAIKI 100% AMAN) ---
+  Future<void> _submitContentLink(int dealId) async {
+    final TextEditingController linkController = TextEditingController();
+    bool isSubmitting = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder( 
+          builder: (context, setStateDialog) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: const Text('Submit Link Konten', style: TextStyle(fontWeight: FontWeight.bold)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Masukkan link postingan TikTok/Instagram kamu:', style: TextStyle(fontSize: 13, color: Colors.grey)),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: linkController,
+                    decoration: InputDecoration(
+                      hintText: 'https://...',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      prefixIcon: const Icon(Icons.link),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting ? null : () => Navigator.pop(dialogContext),
+                  child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+                ),
+                ElevatedButton(
+                  onPressed: isSubmitting ? null : () async {
+                    String url = linkController.text.trim();
+                    if (url.isEmpty || !url.startsWith('http')) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Link tidak valid! Harus dimulai dengan http/https'), backgroundColor: Colors.red),
+                      );
+                      return;
+                    }
+
+                    setStateDialog(() => isSubmitting = true); 
+
+                    try {
+                      final response = await http.post(
+                        Uri.parse('http://localhost/brandcollab-app/backend/submit_content.php'),
+                        headers: {"Content-Type": "application/json"},
+                        body: jsonEncode({
+                          "deal_id": dealId,
+                          "content_link": url,
+                        }),
+                      );
+
+                      // Cek apakah widget masih ada di layar setelah await
+                      if (!context.mounted) return;
+
+                      final data = jsonDecode(response.body);
+                      
+                      if (data['status'] == 'success') {
+                        Navigator.pop(dialogContext); 
+                        setState(() {
+                          _contentLink = url;
+                          _contentStatus = 'Menunggu Review';
+                        });
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Link berhasil disubmit!'), backgroundColor: Colors.green),
+                        );
+                      } else {
+                        setStateDialog(() => isSubmitting = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+                        );
+                      }
+                    } catch (e) {
+                      if (!context.mounted) return; // Cek lagi jika error
+                      setStateDialog(() => isSubmitting = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: isSubmitting 
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : const Text('Submit', style: TextStyle(color: Colors.white)),
+                ),
+              ],
+            );
+          }
+        );
+      },
+    );
+  }
 
   void _showCatatPembayaran(BuildContext context) {
     showModalBottomSheet(
@@ -58,7 +162,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () {
-                    // FITUR NYATA: Tambah data ke list pembayaran
                     setState(() {
                       _payments.add({
                         'title': 'Pembayaran Baru',
@@ -67,7 +170,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                         'color': AppColors.mintGreen
                       });
                     });
-                    Navigator.pop(context); // Tutup sheet
+                    Navigator.pop(context); 
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
@@ -85,7 +188,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // Bottom sheet Colek WA
   void _showColekWA(BuildContext context) {
     showModalBottomSheet(
       context: context,
@@ -146,7 +248,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 8, // DIUBAH DARI 5 MENJADI 8 KARENA ADA TAB BARU
+      length: 8, 
       child: Scaffold(
         backgroundColor: AppColors.background, 
         appBar: AppBar(
@@ -181,11 +283,9 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             indicatorWeight: 2,
             tabAlignment: TabAlignment.start,
             tabs: const [
-              // 3 TAB BARU DITAMBAHKAN DI SINI
               Tab(text: 'Ringkasan'),
               Tab(text: 'Brief'),
               Tab(text: 'Sample'),
-              // 5 TAB ASLI MILIKMU
               Tab(text: 'Taks'), 
               Tab(text: 'Revisi'), 
               Tab(text: 'Konten'), 
@@ -196,7 +296,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
         ),
         body: Column(
           children: [
-            // --- HEADER STATUS & PROGRESS ---
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
               child: Column(
@@ -262,19 +361,17 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                 ],
               ),
             ),
-            
-            // --- ISI TAB YANG UDAH NYATA ---
             Expanded(
               child: TabBarView(
                 children: [
-                  _buildTabRingkasan(), // TAB BARU
-                  _buildTabBrief(),     // TAB BARU
-                  _buildTabSample(),    // TAB BARU
-                  _buildTabTaks(),      // TAB ASLI
-                  _buildTabRevisi(),    // TAB ASLI
-                  _buildTabKonten(),    // TAB ASLI
-                  _buildTabPembayaran(),// TAB ASLI
-                  _buildTabAktivitas(), // TAB ASLI
+                  _buildTabRingkasan(), 
+                  _buildTabBrief(),     
+                  _buildTabSample(),    
+                  _buildTabTaks(),      
+                  _buildTabRevisi(),    
+                  _buildTabKonten(),    
+                  _buildTabPembayaran(),
+                  _buildTabAktivitas(), 
                 ],
               ),
             ),
@@ -284,9 +381,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // ==========================================
-  // TAB BARU: RINGKASAN (Sesuai Desain)
-  // ==========================================
   Widget _buildTabRingkasan() {
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -328,27 +422,14 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // ==========================================
-  // TAB BARU: BRIEF
-  // ==========================================
   Widget _buildTabBrief() {
-    return const Center(
-      child: Text('Detail Brief Campaign di sini', style: TextStyle(color: AppColors.textSecondary)),
-    );
+    return const Center(child: Text('Detail Brief Campaign di sini', style: TextStyle(color: AppColors.textSecondary)));
   }
 
-  // ==========================================
-  // TAB BARU: SAMPLE
-  // ==========================================
   Widget _buildTabSample() {
-    return const Center(
-      child: Text('Status Sample Produk di sini', style: TextStyle(color: AppColors.textSecondary)),
-    );
+    return const Center(child: Text('Status Sample Produk di sini', style: TextStyle(color: AppColors.textSecondary)));
   }
 
-  // ==========================================
-  // TAB TAKS (KODE ASLI KAMU - UTUH)
-  // ==========================================
   Widget _buildTabTaks() {
     return ListView.builder(
       padding: const EdgeInsets.all(20),
@@ -397,9 +478,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // ==========================================
-  // TAB REVISI (KODE ASLI KAMU - UTUH)
-  // ==========================================
   Widget _buildTabRevisi() {
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -436,15 +514,44 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // ==========================================
-  // TAB KONTEN (KODE ASLI KAMU - UTUH)
-  // ==========================================
   Widget _buildTabKonten() {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        _buildKontenItem('Video Tiktok 1', 'https://tiktok.com/@nabila/video1', 'Posted'),
-        _buildKontenItem('Story Instagram', 'https://instagram.com/stories/nabila', 'Review'),
+        if (_contentStatus == 'Belum Submit' || _contentStatus == 'Revisi') ...[
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+            ),
+            child: Column(
+              children: [
+                const Icon(Icons.cloud_upload_outlined, size: 50, color: AppColors.primary),
+                const SizedBox(height: 16),
+                const Text('Belum ada konten yang disubmit', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary)),
+                const SizedBox(height: 8),
+                const Text('Silakan submit link postingan TikTok/Instagram kamu agar bisa direview oleh Brand.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => _submitContentLink(widget.data.id), 
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: const Text('Upload Link Konten', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                  ),
+                ),
+              ],
+            ),
+          )
+        ] else ...[
+          _buildKontenItem('Konten Kerja Sama', _contentLink, _contentStatus),
+        ]
       ],
     );
   }
@@ -461,7 +568,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text(status, style: const TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.bold)),
+              Text(status, style: TextStyle(fontSize: 11, color: status == 'Menunggu Review' ? Colors.orange : AppColors.primary, fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 8),
@@ -469,7 +576,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             children: [
               const Icon(Icons.link, size: 16, color: AppColors.textSecondary),
               const SizedBox(width: 4),
-              Expanded(child: Text(link, style: const TextStyle(fontSize: 12, color: Colors.blue, decoration: TextDecoration.underline))),
+              Expanded(child: Text(link, style: const TextStyle(fontSize: 12, color: Colors.blue, decoration: TextDecoration.underline), overflow: TextOverflow.ellipsis)),
             ],
           )
         ],
@@ -477,9 +584,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // ==========================================
-  // TAB PEMBAYARAN (KODE ASLI KAMU - UTUH)
-  // ==========================================
   Widget _buildTabPembayaran() {
     return Column(
       children: [
@@ -534,9 +638,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // ==========================================
-  // TAB AKTIVITAS (KODE ASLI KAMU - UTUH)
-  // ==========================================
   Widget _buildTabAktivitas() {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

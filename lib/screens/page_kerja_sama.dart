@@ -53,6 +53,7 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
             return {
               'id': item['id'], 
               'data': KerjaSama(
+                id: int.tryParse(item['id'].toString()) ?? 0, // <-- TAMBAHAN ID
                 brandName: item['brand_name'] ?? 'Unknown',
                 campaignName: item['campaign_name'] ?? 'Tanpa Judul',
                 platform: item['platform'] ?? 'TikTok',
@@ -349,7 +350,7 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
               children: [
                 Text('${displayedData.length} Kerja sama', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                 const Spacer(),
-                const Text('Urut: paling mendesak', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                const Text('Urut: paling mendesak', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                 const Icon(Icons.keyboard_arrow_down, size: 16, color: AppColors.textSecondary),
               ],
             ),

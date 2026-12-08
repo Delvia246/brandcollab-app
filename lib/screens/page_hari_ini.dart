@@ -259,6 +259,7 @@ class _PageHariIniState extends State<PageHariIni> {
                                     
                                     // Siapkan data untuk masuk ke DetailKerjaSama
                                     final dataDetail = KerjaSama(
+                                      id: int.tryParse(deal['id'].toString()) ?? 0, // <-- TAMBAHAN ID
                                       brandName: deal['brand_name'] ?? 'Unknown',
                                       campaignName: deal['campaign_name'] ?? '-',
                                       platform: deal['platform'] ?? 'TikTok',
@@ -490,6 +491,7 @@ class _PageHariIniState extends State<PageHariIni> {
                   child: InkWell(
                     onTap: () {
                       final dummyData = KerjaSama(
+                        id: 1, // <-- TAMBAHAN ID
                         brandName: 'Glow Lab',
                         campaignName: 'Review serum Glow Lab',
                         platform: 'TikTok',

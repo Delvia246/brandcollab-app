@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart'; // Tambahan untuk mendeteksi Web vs HP
+import 'package:flutter/foundation.dart'; 
 import 'screens/splash_screen.dart';
 import 'utils/app_colors.dart';
 
@@ -20,43 +20,38 @@ class BrandCollabApp extends StatelessWidget {
         scaffoldBackgroundColor: AppColors.background,
         useMaterial3: true, 
       ),
-      // --- BAGIAN UTAMA UNTUK MENGATUR LAYAR ---
       builder: (context, child) {
-        // Jika dibuka di Web/Laptop
         if (kIsWeb) {
           final screenSize = MediaQuery.of(context).size;
-          
-          // Tentukan tinggi frame. Kalau layar laptop pendek, sesuaikan otomatis.
           double frameHeight = 850; 
           if (screenSize.height < 900) {
-            frameHeight = screenSize.height * 0.9; // Ambil 90% dari tinggi layar
+            frameHeight = screenSize.height * 0.9; 
           }
 
           return Container(
-            color: const Color(0xFFE5E5EA), // Warna background abu-abu khas web
+            color: const Color(0xFFE5E5EA), 
             alignment: Alignment.center,
             child: Container(
-              width: 400, // Ukuran lebar khas iPhone
+              width: 400, 
               height: frameHeight,
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(45), // Sudut membulat ala iPhone
+                borderRadius: BorderRadius.circular(45), 
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.15),
+                    color: Colors.black.withValues(alpha: 0.15), // <-- SUDAH DIPERBAIKI
                     blurRadius: 30,
                     spreadRadius: 5,
-                    offset: const Offset(0, 10), // Bayangan ke bawah
+                    offset: const Offset(0, 10), 
                   ),
                 ],
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(45), // Potong isi aplikasi agar ikut membulat
+                borderRadius: BorderRadius.circular(45), 
                 child: MediaQuery(
-                  // Memaksa aplikasi menganggap layarnya selebar HP, bukan laptop
                   data: MediaQuery.of(context).copyWith(
                     size: Size(400, frameHeight), 
-                    padding: EdgeInsets.zero, // Hilangkan notch/bengkokan bawaan web
+                    padding: EdgeInsets.zero, 
                   ),
                   child: child!,
                 ),
@@ -64,8 +59,6 @@ class BrandCollabApp extends StatelessWidget {
             ),
           );
         }
-        
-        // Jika dibuka di HP asli (Android/iOS), tampilkan normal full screen
         return child!;
       },
       home: const SplashScreen(),

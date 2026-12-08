@@ -16,13 +16,12 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
     $gross_amount = (int)$data->gross_amount; 
     $deal_id = $data->deal_id;
 
-    // --- TAMBAHAN BARU: Catat transaksi ke tabel payments ---
+    // Catat transaksi ke tabel payments
     $queryPayment = "INSERT INTO payments (deal_id, midtrans_order_id, amount, status) 
                      VALUES ('$deal_id', '$order_id', '$gross_amount', 'Pending')";
     mysqli_query($koneksi, $queryPayment);
-    // ---------------------------------------------------------
 
-    // SIMPAN ORDER ID KE DATABASE SEBELUM KE MIDTRANS (Kode asli kamu, biarkan saja)
+    // SIMPAN ORDER ID KE DATABASE SEBELUM KE MIDTRANS
     $queryUpdate = "UPDATE deals SET midtrans_order_id = '$order_id' WHERE id = '$deal_id'";
     mysqli_query($koneksi, $queryUpdate);
 
@@ -52,7 +51,7 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
 
     $response = curl_exec($curl);
     $err = curl_error($curl);
-    curl_close($curl);
+    // curl_close($curl); // <-- BARIS INI DIHAPUS KARENA SUDAH USANG DI PHP BARU
 
     if ($err) {
         echo json_encode(["status" => "error", "message" => "cURL Error: " . $err]);
