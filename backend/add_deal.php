@@ -16,22 +16,35 @@ $data = json_decode(file_get_contents("php://input"));
 
 if (!empty($data->brand_name) && !empty($data->campaign_name)) {
     
-    $brand_name = mysqli_real_escape_string($koneksi, $data->brand_name);
-    $campaign_name = mysqli_real_escape_string($koneksi, $data->campaign_name);
-    $platform = mysqli_real_escape_string($koneksi, $data->platform ?? 'TikTok');
-    $deadline = mysqli_real_escape_string($koneksi, $data->deadline ?? '-');
-    $payment_amount = mysqli_real_escape_string($koneksi, $data->payment_amount ?? '0');
+    // --- PERBAIKAN KEAMANAN: TIDAK PERLU REAL_ESCAPE LAGI ---
+    $brand_name = $data->brand_name;
+    $campaign_name = $data->campaign_name;
+    $platform = $data->platform ?? 'TikTok';
+    $deadline = $data->deadline ?? '-';
+    $payment_amount = $data->payment_amount ?? '0';
     
-    // Kita pakai try-catch untuk nangkap error dari MySQL
+    // Kita pakai try-catch untuk nangkap error dari MySQL (Sesuai kodemu)
     try {
+        // --- PERBAIKAN KEAMANAN: PREPARED STATEMENTS ---
         $query = "INSERT INTO deals (user_id, brand_name, campaign_name, platform, status, payment_status, payment_amount, progress_step, deadline, is_archived) 
-                  VALUES ('1', '$brand_name', '$campaign_name', '$platform', 'Berjalan', 'Menunggu', '$payment_amount', 0, '$deadline', 0)";
+                  VALUES (1, ?, ?, ?, 'Berjalan', 'Menunggu', ?, 0, ?, 0)";
         
-        if (mysqli_query($koneksi, $query)) {
-            echo json_encode(["status" => "success", "message" => "Kerja sama berhasil ditambahkan"]);
+        $stmt = $koneksi->prepare($query);
+        
+        if ($stmt) {
+            // s = string (karena semuanya dikirim sebagai string/teks, termasuk nominal)
+            $stmt->bind_param("sssss", $brand_name, $campaign_name, $platform, $payment_amount, $deadline);
+            
+            if ($stmt->execute()) {
+                echo json_encode(["status" => "success", "message" => "Kerja sama berhasil ditambahkan"]);
+            } else {
+                echo json_encode(["status" => "error", "message" => "Gagal Execute: " . $stmt->error]);
+            }
+            $stmt->close();
         } else {
-            echo json_encode(["status" => "error", "message" => "Gagal Query: " . mysqli_error($koneksi)]);
+            echo json_encode(["status" => "error", "message" => "Prepare Error: " . $koneksi->error]);
         }
+        
     } catch (mysqli_sql_exception $e) {
         // INI AKAN MENANGKAP ERROR ASLI DARI DATABASE
         echo json_encode(["status" => "error", "message" => "Database Error: " . $e->getMessage()]);

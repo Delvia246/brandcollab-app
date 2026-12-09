@@ -14,16 +14,25 @@ $data = json_decode(file_get_contents("php://input"));
 if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal_id)) {
     $order_id = $data->order_id;
     $gross_amount = (int)$data->gross_amount; 
-    $deal_id = $data->deal_id;
+    $deal_id = (int)$data->deal_id; // --- TAMBAHAN: Pastikan integer ---
 
-    // Catat transaksi ke tabel payments
-    $queryPayment = "INSERT INTO payments (deal_id, midtrans_order_id, amount, status) 
-                     VALUES ('$deal_id', '$order_id', '$gross_amount', 'Pending')";
-    mysqli_query($koneksi, $queryPayment);
+    // --- PERBAIKAN KEAMANAN: PREPARED STATEMENTS (INSERT PAYMENTS) ---
+    $queryPayment = "INSERT INTO payments (deal_id, midtrans_order_id, amount, status) VALUES (?, ?, ?, 'Pending')";
+    $stmt1 = $koneksi->prepare($queryPayment);
+    if ($stmt1) {
+        $stmt1->bind_param("isi", $deal_id, $order_id, $gross_amount);
+        $stmt1->execute();
+        $stmt1->close();
+    }
 
-    // SIMPAN ORDER ID KE DATABASE SEBELUM KE MIDTRANS
-    $queryUpdate = "UPDATE deals SET midtrans_order_id = '$order_id' WHERE id = '$deal_id'";
-    mysqli_query($koneksi, $queryUpdate);
+    // --- PERBAIKAN KEAMANAN: PREPARED STATEMENTS (UPDATE DEALS) ---
+    $queryUpdate = "UPDATE deals SET midtrans_order_id = ? WHERE id = ?";
+    $stmt2 = $koneksi->prepare($queryUpdate);
+    if ($stmt2) {
+        $stmt2->bind_param("si", $order_id, $deal_id);
+        $stmt2->execute();
+        $stmt2->close();
+    }
 
     $transaction_data = array(
         'transaction_details' => array(
@@ -32,6 +41,7 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
         )
     );
 
+    // KODE CURL KE MIDTRANS TETAP UTUH 100%
     $curl = curl_init();
     curl_setopt_array($curl, array(
         CURLOPT_URL => "https://app.sandbox.midtrans.com/snap/v1/transactions",
@@ -51,7 +61,6 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
 
     $response = curl_exec($curl);
     $err = curl_error($curl);
-    // curl_close($curl); // <-- BARIS INI DIHAPUS KARENA SUDAH USANG DI PHP BARU
 
     if ($err) {
         echo json_encode(["status" => "error", "message" => "cURL Error: " . $err]);

@@ -22,26 +22,46 @@ if (isset($data['order_id']) && isset($data['transaction_status'])) {
     // Jika statusnya settlement (pembayaran sukses)
     if ($transaction_status == 'settlement' || $transaction_status == 'capture') {
         
-        // --- LOGIKA BARU: Update tabel payments (Jika ada) ---
-        $queryPay = "UPDATE payments SET status = 'Lunas' WHERE midtrans_order_id = '$order_id'";
-        @mysqli_query($koneksi, $queryPay); // Tanda @ agar tidak error jika tabel belum siap
+        // --- PERBAIKAN KEAMANAN 1: UPDATE PAYMENTS (PREPARED) ---
+        $queryPay = "UPDATE payments SET status = 'Lunas' WHERE midtrans_order_id = ?";
+        $stmtPay = $koneksi->prepare($queryPay);
+        if ($stmtPay) {
+            $stmtPay->bind_param("s", $order_id);
+            $stmtPay->execute();
+            $stmtPay->close();
+        }
 
-        // --- LOGIKA BARU: Cek apakah ini DP atau Lunas Penuh ---
-        $getDealId = @mysqli_query($koneksi, "SELECT deal_id FROM payments WHERE midtrans_order_id = '$order_id'");
+        // --- PERBAIKAN KEAMANAN 2: SELECT DEAL_ID (PREPARED) ---
+        $queryDealId = "SELECT deal_id FROM payments WHERE midtrans_order_id = ?";
+        $stmtDealId = $koneksi->prepare($queryDealId);
+        $stmtDealId->bind_param("s", $order_id);
+        $stmtDealId->execute();
+        $getDealId = $stmtDealId->get_result();
         
-        if ($getDealId && mysqli_num_rows($getDealId) > 0) {
-            $rowDeal = mysqli_fetch_assoc($getDealId);
-            $deal_id = $rowDeal['deal_id'];
+        if ($getDealId && $getDealId->num_rows > 0) {
+            $rowDeal = $getDealId->fetch_assoc();
+            $deal_id = (int)$rowDeal['deal_id'];
+            $stmtDealId->close();
 
-            // Ambil total tagihan asli dari deals
-            $getTagihan = mysqli_query($koneksi, "SELECT payment_amount FROM deals WHERE id = '$deal_id'");
-            $rowTagihan = mysqli_fetch_assoc($getTagihan);
+            // --- PERBAIKAN KEAMANAN 3: SELECT TAGIHAN (PREPARED) ---
+            $queryTagihan = "SELECT payment_amount FROM deals WHERE id = ?";
+            $stmtTagihan = $koneksi->prepare($queryTagihan);
+            $stmtTagihan->bind_param("i", $deal_id);
+            $stmtTagihan->execute();
+            $getTagihan = $stmtTagihan->get_result();
+            $rowTagihan = $getTagihan->fetch_assoc();
             $total_tagihan = (float)$rowTagihan['payment_amount'];
+            $stmtTagihan->close();
 
-            // Hitung total uang yang sudah masuk (Lunas)
-            $getTotalBayar = mysqli_query($koneksi, "SELECT SUM(amount) as total FROM payments WHERE deal_id = '$deal_id' AND status = 'Lunas'");
-            $rowBayar = mysqli_fetch_assoc($getTotalBayar);
+            // --- PERBAIKAN KEAMANAN 4: HITUNG TOTAL BAYAR (PREPARED) ---
+            $queryTotalBayar = "SELECT SUM(amount) as total FROM payments WHERE deal_id = ? AND status = 'Lunas'";
+            $stmtTotalBayar = $koneksi->prepare($queryTotalBayar);
+            $stmtTotalBayar->bind_param("i", $deal_id);
+            $stmtTotalBayar->execute();
+            $getTotalBayar = $stmtTotalBayar->get_result();
+            $rowBayar = $getTotalBayar->fetch_assoc();
             $total_sudah_dibayar = (float)$rowBayar['total'];
+            $stmtTotalBayar->close();
 
             // Tentukan status di tabel deals
             if ($total_sudah_dibayar >= $total_tagihan) {
@@ -52,22 +72,34 @@ if (isset($data['order_id']) && isset($data['transaction_status'])) {
                 $status_akhir = 'Menunggu';
             }
 
-            $queryUpdateDeals = "UPDATE deals SET payment_status = '$status_akhir' WHERE id = '$deal_id'";
-            mysqli_query($koneksi, $queryUpdateDeals);
+            // --- PERBAIKAN KEAMANAN 5: UPDATE DEALS STATUS (PREPARED) ---
+            $queryUpdateDeals = "UPDATE deals SET payment_status = ? WHERE id = ?";
+            $stmtUpdateDeals = $koneksi->prepare($queryUpdateDeals);
+            if ($stmtUpdateDeals) {
+                $stmtUpdateDeals->bind_param("si", $status_akhir, $deal_id);
+                $stmtUpdateDeals->execute();
+                $stmtUpdateDeals->close();
+            }
             
         } else {
-            // FALLBACK AMAN: Jika tabel payments bermasalah/kosong, gunakan kodemu yang lama
-            $query = "UPDATE deals SET payment_status = 'Lunas' WHERE midtrans_order_id = '$order_id'";
-            mysqli_query($koneksi, $query);
+            if ($stmtDealId) $stmtDealId->close();
+            
+            // FALLBACK AMAN: Jika tabel payments kosong, gunakan kodemu yang lama
+            $queryFallback = "UPDATE deals SET payment_status = 'Lunas' WHERE midtrans_order_id = ?";
+            $stmtFallback = $koneksi->prepare($queryFallback);
+            if ($stmtFallback) {
+                $stmtFallback->bind_param("s", $order_id);
+                $stmtFallback->execute();
+                $stmtFallback->close();
+            }
         }
-        // -----------------------------------------------------
 
         file_put_contents($log_file, date('Y-m-d H:i:s') . " | SUKSES UPDATE DB untuk Order ID: " . $order_id . "\n", FILE_APPEND);
     } else {
         file_put_contents($log_file, date('Y-m-d H:i:s') . " | STATUS BUKAN SETTLEMENT: " . $transaction_status . "\n", FILE_APPEND);
     }
 
-    // Berikan respon 200 OK ke Midtrans
+    // Berikan respon 200 OK ke Midtrans (TETAP UTUH)
     http_response_code(200);
     echo "OK";
 } else {

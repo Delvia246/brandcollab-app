@@ -10,16 +10,29 @@ include 'koneksi.php';
 $data = json_decode(file_get_contents("php://input"));
 
 if (!empty($data->deal_id)) {
-    $deal_id = mysqli_real_escape_string($koneksi, $data->deal_id);
+    // --- PERBAIKAN KEAMANAN 1: TYPE CASTING ---
+    // Memastikan $deal_id murni berupa angka, bukan teks atau kode jahat
+    $deal_id = (int) $data->deal_id;
 
-    // Ubah status menjadi Selesai
-    $query = "UPDATE deals SET status = 'Selesai' WHERE id = '$deal_id'";
+    // --- PERBAIKAN KEAMANAN 2: PREPARED STATEMENTS ---
+    // Ubah status menjadi Selesai menggunakan parameter (?) agar aman
+    $query = "UPDATE deals SET status = 'Selesai' WHERE id = ?";
+    $stmt = $koneksi->prepare($query);
     
-    if (mysqli_query($koneksi, $query)) {
-        echo json_encode(["status" => "success", "message" => "Kerja sama berhasil diselesaikan!"]);
+    if ($stmt) {
+        // "i" berarti integer (angka)
+        $stmt->bind_param("i", $deal_id);
+        
+        if ($stmt->execute()) {
+            echo json_encode(["status" => "success", "message" => "Kerja sama berhasil diselesaikan!"]);
+        } else {
+            echo json_encode(["status" => "error", "message" => "Gagal menyelesaikan kerja sama: " . $stmt->error]);
+        }
+        $stmt->close();
     } else {
-        echo json_encode(["status" => "error", "message" => "Gagal menyelesaikan kerja sama: " . mysqli_error($koneksi)]);
+        echo json_encode(["status" => "error", "message" => "Prepare Error: " . $koneksi->error]);
     }
+    
 } else {
     echo json_encode(["status" => "error", "message" => "Deal ID wajib diisi!"]);
 }

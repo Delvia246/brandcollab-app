@@ -11,20 +11,34 @@ include 'koneksi.php';
 $data = json_decode(file_get_contents("php://input"));
 
 if (!empty($data->id) && !empty($data->nama_lengkap)) {
-    $id = $data->id;
-    $nama = mysqli_real_escape_string($koneksi, $data->nama_lengkap);
-    $username = mysqli_real_escape_string($koneksi, $data->username);
-    // Catatan: Di tabel kamu belum ada kolom 'bio'. Kita pakai 'niche' sebagai gantinya.
-    $bio = mysqli_real_escape_string($koneksi, $data->bio ?? ''); 
-
-    // Query update data user
-    $query = "UPDATE users SET nama_lengkap = '$nama', username = '$username', niche = '$bio' WHERE id = '$id'";
+    // --- PERBAIKAN KEAMANAN 1: TYPE CASTING ---
+    // Memastikan ID benar-benar angka murni
+    $id = (int) $data->id;
     
-    if (mysqli_query($koneksi, $query)) {
-        echo json_encode(["status" => "success", "message" => "Profil berhasil diperbarui"]);
+    // --- PERBAIKAN KEAMANAN 2: HAPUS REAL_ESCAPE (Tidak perlu karena pakai Prepared) ---
+    $nama = $data->nama_lengkap;
+    $username = $data->username;
+    $bio = $data->bio ?? ''; 
+
+    // --- PERBAIKAN KEAMANAN 3: PREPARED STATEMENTS ---
+    // Query update data user menggunakan parameter (?)
+    $query = "UPDATE users SET nama_lengkap = ?, username = ?, niche = ? WHERE id = ?";
+    $stmt = $koneksi->prepare($query);
+    
+    if ($stmt) {
+        // "s" = string (nama, username, bio), "i" = integer (id)
+        $stmt->bind_param("sssi", $nama, $username, $bio, $id);
+        
+        if ($stmt->execute()) {
+            echo json_encode(["status" => "success", "message" => "Profil berhasil diperbarui"]);
+        } else {
+            echo json_encode(["status" => "error", "message" => "Gagal update database: " . $stmt->error]);
+        }
+        $stmt->close();
     } else {
-        echo json_encode(["status" => "error", "message" => "Gagal update database: " . mysqli_error($koneksi)]);
+        echo json_encode(["status" => "error", "message" => "Prepare Error: " . $koneksi->error]);
     }
+    
 } else {
     echo json_encode(["status" => "error", "message" => "Data tidak lengkap"]);
 }
