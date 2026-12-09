@@ -19,26 +19,28 @@ class PageHariIni extends StatefulWidget {
 }
 
 class _PageHariIniState extends State<PageHariIni> {
-  bool _isUploading = false;
-  
   int _activeDealsCount = 0;
   int _deadlineCount = 0;
   List<dynamic> _dealsList = []; 
 
-  // --- TAMBAHAN: Variabel untuk menyimpan role dan email ---
   String _userRole = 'Kreator';
   String _userEmail = '';
+  String _nextTaskBrand = 'Belum ada tugas';
+  String _nextTaskCampaign = 'Yuk tambah kerja sama baru!';
+  String _nextTaskDeadline = '-';
+  int? _nextTaskId;
+  String _nextTaskStatus = '';
 
   @override
   void initState() {
     super.initState();
-    _loadUserData(); // Panggil fungsi load data
+    _loadUserData(); 
     _fetchDashboardData(); 
   }
 
-  // --- TAMBAHAN: Fungsi Load Data Email & Role ---
   Future<void> _loadUserData() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return; // <-- TAMBAHAN
     setState(() {
       _userEmail = prefs.getString('user_email') ?? '';
       _userRole = prefs.getString('user_role') ?? 'Kreator';
@@ -60,6 +62,11 @@ class _PageHariIniState extends State<PageHariIni> {
         List deals = data['data'];
         int active = 0;
         int deadlines = 0;
+        
+        dynamic nextDeal = deals.firstWhere(
+          (d) => d['status'] != 'Selesai' && d['is_archived'] != '1', 
+          orElse: () => null
+        );
 
         for (var deal in deals) {
           String statusDeal = deal['status']?.toString() ?? '';
@@ -76,11 +83,19 @@ class _PageHariIniState extends State<PageHariIni> {
             _activeDealsCount = active;
             _deadlineCount = deadlines;
             _dealsList = deals; 
+            
+            if (nextDeal != null) {
+              _nextTaskBrand = nextDeal['brand_name'] ?? 'Brand';
+              _nextTaskCampaign = nextDeal['campaign_name'] ?? 'Campaign';
+              _nextTaskDeadline = nextDeal['deadline'] ?? 'Segera';
+              _nextTaskId = int.tryParse(nextDeal['id'].toString());
+              _nextTaskStatus = nextDeal['status'] ?? 'Berjalan';
+            }
           });
         }
       }
     } catch (e) {
-      print("Error fetch dashboard: $e");
+      debugPrint("Error fetch dashboard: $e"); // <-- PERBAIKAN: print jadi debugPrint
     }
   }
 
@@ -92,7 +107,6 @@ class _PageHariIniState extends State<PageHariIni> {
     return 'Selamat Malam';
   }
 
-  // --- TAMBAHAN: Fungsi Pop-up Switch Role ---
   void _showRoleSwitcher() {
     showModalBottomSheet(
       context: context,
@@ -116,8 +130,9 @@ class _PageHariIniState extends State<PageHariIni> {
                 onTap: () async {
                   final prefs = await SharedPreferences.getInstance();
                   await prefs.setString('user_role', 'Brand');
+                  if (!context.mounted) return; // <-- PERBAIKAN
                   setState(() => _userRole = 'Brand');
-                  if(mounted) Navigator.pop(context);
+                  Navigator.pop(context);
                 },
               ),
               ListTile(
@@ -127,8 +142,9 @@ class _PageHariIniState extends State<PageHariIni> {
                 onTap: () async {
                   final prefs = await SharedPreferences.getInstance();
                   await prefs.setString('user_role', 'Kreator');
+                  if (!context.mounted) return; // <-- PERBAIKAN
                   setState(() => _userRole = 'Kreator');
-                  if(mounted) Navigator.pop(context);
+                  Navigator.pop(context);
                 },
               ),
             ],
@@ -156,14 +172,7 @@ class _PageHariIniState extends State<PageHariIni> {
     );
   }
 
-  void _handleUpload() async {
-    setState(() => _isUploading = true);
-    await Future.delayed(const Duration(seconds: 2)); 
-    if (mounted) {
-      setState(() => _isUploading = false);
-      _showSuccessMsg('Berhasil! Draft video Glow Lab telah di-upload.');
-    }
-  }
+  // --- FUNGSI _handleUpload SUDAH DIHAPUS KARENA TIDAK TERPAKAI ---
 
   void _showAddTaskDialog() {
     showDialog(
@@ -435,15 +444,12 @@ class _PageHariIniState extends State<PageHariIni> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // --- TAMBAHAN: Modifikasi Greeting agar bisa diklik ---
                     Expanded(
                       child: GestureDetector(
                         onTap: () {
-                          // Jika email nabila, munculkan popup switch role
                           if (_userEmail == 'nabila@gmail.com') {
                             _showRoleSwitcher();
                           } else {
-                            // Jika user lain, klik ke halaman profil
                             Navigator.push(
                               context, 
                               MaterialPageRoute(builder: (context) => const PageProfil()) 
@@ -456,7 +462,6 @@ class _PageHariIniState extends State<PageHariIni> {
                             Row(
                               children: [
                                 Text('${_getGreeting()}, ${widget.namaUser}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-                                // Ikon panah bawah hanya muncul untuk nabila
                                 if (_userEmail == 'nabila@gmail.com')
                                   const Padding(
                                     padding: EdgeInsets.only(left: 4.0),
@@ -466,7 +471,7 @@ class _PageHariIniState extends State<PageHariIni> {
                             ),
                             Text(
                               _userEmail == 'nabila@gmail.com' 
-                                  ? 'Mode: $_userRole (Klik untuk ganti)' // Teks indikator mode
+                                  ? 'Mode: $_userRole (Klik untuk ganti)' 
                                   : 'Semua collab aman, siap gas!', 
                               style: TextStyle(fontSize: 12, color: AppColors.textSecondary.withValues(alpha: 0.8))
                             ),
@@ -496,7 +501,6 @@ class _PageHariIniState extends State<PageHariIni> {
                 ),
                 const SizedBox(height: 24),
 
-                // ... (SISA KODE UI DASHBOARD TETAP UTUH SEPERTI ASLINYA) ...
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
@@ -508,24 +512,53 @@ class _PageHariIniState extends State<PageHariIni> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Upload draft video untuk Glow Lab', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      Text(
+                        _userRole == 'Brand' 
+                          ? 'Review draft untuk $_nextTaskBrand' 
+                          : 'Upload draft untuk $_nextTaskBrand', 
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary)
+                      ),
                       const SizedBox(height: 6),
-                      const Text('deadline hari ini, 18.00. Yuk selesaikan sekarang!', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      Text(
+                        _nextTaskId != null 
+                          ? 'Deadline: $_nextTaskDeadline. Yuk selesaikan sekarang!' 
+                          : 'Belum ada tugas yang menunggu.', 
+                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)
+                      ),
                       const SizedBox(height: 16),
                       SizedBox(
                         width: double.infinity,
                         height: 45,
                         child: ElevatedButton(
-                          onPressed: _isUploading ? null : _handleUpload,
+                          onPressed: _nextTaskId != null 
+                            ? () {
+                                final dataDetail = KerjaSama(
+                                  id: _nextTaskId!,
+                                  brandName: _nextTaskBrand,
+                                  campaignName: _nextTaskCampaign,
+                                  platform: 'TikTok',
+                                  status: _nextTaskStatus,
+                                  progress: 0.4,
+                                  deadline: _nextTaskDeadline,
+                                  paymentStatus: 'Menunggu',
+                                );
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (context) => DetailKerjaSama(data: dataDetail)),
+                                );
+                              }
+                            : null,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                             elevation: 0,
+                            disabledBackgroundColor: Colors.grey.shade300,
                           ),
-                          child: _isUploading 
-                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                            : const Text('Upload Sekarang', style: TextStyle(fontWeight: FontWeight.bold)),
+                          child: Text(
+                            _userRole == 'Brand' ? 'Review Sekarang' : 'Upload Sekarang', 
+                            style: const TextStyle(fontWeight: FontWeight.bold)
+                          ),
                         ),
                       )
                     ],
@@ -556,22 +589,24 @@ class _PageHariIniState extends State<PageHariIni> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
                   child: InkWell(
-                    onTap: () {
-                      final dummyData = KerjaSama(
-                        id: 1, 
-                        brandName: 'Glow Lab',
-                        campaignName: 'Review serum Glow Lab',
-                        platform: 'TikTok',
-                        status: 'Berjalan',
-                        progress: 0.4,
-                        deadline: 'Sen, 4 Des',
-                        paymentStatus: 'DP 50%',
-                      );
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => DetailKerjaSama(data: dummyData)),
-                      );
-                    },
+                    onTap: _nextTaskId != null 
+                      ? () {
+                          final dataDetail = KerjaSama(
+                            id: _nextTaskId!,
+                            brandName: _nextTaskBrand,
+                            campaignName: _nextTaskCampaign,
+                            platform: 'TikTok',
+                            status: _nextTaskStatus,
+                            progress: 0.4,
+                            deadline: _nextTaskDeadline,
+                            paymentStatus: 'Menunggu',
+                          );
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => DetailKerjaSama(data: dataDetail)),
+                          );
+                        }
+                      : null,
                     borderRadius: BorderRadius.circular(16),
                     child: Container(
                       padding: const EdgeInsets.all(16),
@@ -583,7 +618,14 @@ class _PageHariIniState extends State<PageHariIni> {
                         children: [
                           const Icon(Icons.check_circle_outline, color: AppColors.primary),
                           const SizedBox(width: 12),
-                          const Expanded(child: Text('Glow Lab: Upload Draft Video', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
+                          Expanded(
+                            child: Text(
+                              _nextTaskId != null 
+                                ? '$_nextTaskBrand: $_nextTaskCampaign' 
+                                : 'Belum ada kerja sama', 
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)
+                            )
+                          ),
                           Text('Lihat', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.bold)),
                         ],
                       ),
