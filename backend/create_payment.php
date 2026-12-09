@@ -32,14 +32,14 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
         $stmt2->close();
     }
 
-    // --- PERBAIKAN FINAL: ARAHKAN KE FILE HTML LOKAL ---
+    // --- PERBAIKAN FINAL: ARAHKAN KE FINISH.PHP ---
     $transaction_data = array(
         'transaction_details' => array(
             'order_id' => $order_id,
             'gross_amount' => $gross_amount,
         ),
         'callbacks' => array(
-            'finish' => 'http://localhost/brandcollab-app/backend/success.html' 
+            'finish' => 'http://localhost/brandcollab-app/backend/finish.php' 
         )
     );
 
