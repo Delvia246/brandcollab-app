@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'dart:async';
+import 'dart:async'; 
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/app_colors.dart';
 import 'detail_pendapatan_screen.dart'; 
@@ -234,11 +234,11 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
                 body: InAppWebView(
                   initialUrlRequest: URLRequest(url: WebUri(data['redirect_url'])),
                   
-                  // --- PERBAIKAN: CEGAT URL SEBELUM DIMUAT ---
+                  // --- PERBAIKAN FINAL: CEGAT URL FINISH.PHP ---
                   shouldOverrideUrlLoading: (controller, navigationAction) async {
                     final uri = navigationAction.request.url;
-                    // Jika URL mengandung payment-success, batalkan load & tutup WebView
-                    if (uri != null && uri.toString().contains('payment-success')) {
+                    // Jika URL mengandung finish.php, tutup WebView paksa!
+                    if (uri != null && uri.toString().contains('finish.php')) {
                       _pollingTimer?.cancel();
                       if (mounted && Navigator.canPop(context)) {
                         Navigator.pop(context); 
@@ -247,12 +247,10 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
                           const SnackBar(content: Text('Pembayaran Selesai!'), backgroundColor: Colors.green),
                         );
                       }
-                      return NavigationActionPolicy.CANCEL; // Jangan muat URL-nya!
+                      return NavigationActionPolicy.CANCEL; // Batalkan loading URL
                     }
                     return NavigationActionPolicy.ALLOW;
                   },
-                  // ---------------------------------------------
-                  
                 ),
               ),
             ),

@@ -16,7 +16,7 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
     $gross_amount = (int)$data->gross_amount; 
     $deal_id = (int)$data->deal_id; 
 
-    // --- KODE ASLIMU TETAP UTUH ---
+    // --- SIMPAN KE TABEL PAYMENTS ---
     $queryPayment = "INSERT INTO payments (deal_id, midtrans_order_id, amount, status) VALUES (?, ?, ?, 'Pending')";
     $stmt1 = $koneksi->prepare($queryPayment);
     if ($stmt1) {
@@ -25,6 +25,7 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
         $stmt1->close();
     }
 
+    // --- UPDATE TABEL DEALS ---
     $queryUpdate = "UPDATE deals SET midtrans_order_id = ? WHERE id = ?";
     $stmt2 = $koneksi->prepare($queryUpdate);
     if ($stmt2) {
@@ -33,18 +34,18 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
         $stmt2->close();
     }
 
-    // --- TAMBAHAN: CALLBACK FINISH REDIRECT ---
+    // --- PERBAIKAN FINAL: URL FINISH DUMMY (BUKAN URL FLUTTER) ---
     $transaction_data = array(
         'transaction_details' => array(
             'order_id' => $order_id,
             'gross_amount' => $gross_amount,
         ),
         'callbacks' => array(
-            'finish' => 'http://localhost:53338/payment-success' // URL Jembatan
+            'finish' => 'http://localhost/brandcollab-app/backend/finish.php' // URL Jembatan
         )
     );
 
-    // KODE CURL TETAP UTUH
+    // KODE CURL KE MIDTRANS
     $curl = curl_init();
     curl_setopt_array($curl, array(
         CURLOPT_URL => "https://app.sandbox.midtrans.com/snap/v1/transactions",
