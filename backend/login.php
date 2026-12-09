@@ -33,7 +33,28 @@ if (!empty($data->email) && !empty($data->password)) {
 
     if ($result->num_rows > 0) {
         $row = $result->fetch_assoc();
-        if ($password == $row['password']) {
+        $db_password = $row['password'];
+
+        // --- PERBAIKAN KEAMANAN: MENGGUNAKAN PASSWORD_VERIFY ---
+        $is_login_valid = false;
+
+        if (password_verify($password, $db_password)) {
+            // Login berhasil (Password sudah dalam bentuk hash aman)
+            $is_login_valid = true;
+        } 
+        else if ($password === $db_password) {
+            // FALLBACK: Jika user lama login pakai teks biasa, kita izinkan sekali ini
+            $is_login_valid = true;
+            
+            // Lalu otomatis upgrade password ke bentuk hash di database
+            $new_hash = password_hash($password, PASSWORD_DEFAULT);
+            $update_stmt = $koneksi->prepare("UPDATE users SET password = ? WHERE id = ?");
+            $update_stmt->bind_param("si", $new_hash, $row['id']);
+            $update_stmt->execute();
+            $update_stmt->close();
+        }
+
+        if ($is_login_valid) {
             echo json_encode([
                 "status" => "success",
                 "message" => "Login berhasil",
@@ -41,7 +62,6 @@ if (!empty($data->email) && !empty($data->password)) {
                     "id" => $row['id'], 
                     "nama" => $row['nama_lengkap'],
                     "username" => $row['username'],
-                    // --- TAMBAHAN: Kirim email dan role ke Flutter ---
                     "email" => $row['email'], 
                     "role" => $row['role'] ?? 'Kreator' 
                 ]

@@ -8,7 +8,6 @@ header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers
 if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
     exit(0);
 }
-// -----------------------------
 
 $host = "localhost";
 $user = "root"; 
@@ -35,7 +34,10 @@ if (!empty($data->nama_lengkap) && !empty($data->email) && !empty($data->passwor
         exit;
     }
 
-    $query = "INSERT INTO users (nama_lengkap, username, email, password) VALUES ('$nama', '$username', '$email', '$password')";
+    // --- TAMBAHAN KEAMANAN: HASH PASSWORD ---
+    $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+
+    $query = "INSERT INTO users (nama_lengkap, username, email, password, role) VALUES ('$nama', '$username', '$email', '$hashed_password', 'Kreator')";
     
     if ($koneksi->query($query)) {
         echo json_encode(["status" => "success", "message" => "Registrasi berhasil"]);
