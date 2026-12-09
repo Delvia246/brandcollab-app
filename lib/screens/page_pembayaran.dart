@@ -85,19 +85,17 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
           if (status == 'Lunas') {
             totalLunas += amount;
           } else if (status == 'Menunggu' || status == 'DP Lunas') {
-            totalPending += amount; // DP Lunas tetap masuk hitungan pending agar totalnya pas
+            totalPending += amount; 
           }
 
-          // --- TAMBAHAN AMAN: Warna untuk DP Lunas ---
           Color statusColor = AppColors.softYellow; 
           if (status == 'Lunas') {
             statusColor = AppColors.mintGreen;
           } else if (status == 'Belum Ditagih') {
             statusColor = const Color(0xFFFFD6D6);
           } else if (status == 'DP Lunas') {
-            statusColor = Colors.orangeAccent; // Warna khusus status DP
+            statusColor = Colors.orangeAccent; 
           }
-          // ------------------------------------------
 
           fetchedPayments.add({
             'id': item['id'], 
@@ -171,7 +169,6 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
           List deals = data['data'];
           for (var deal in deals) {
             if (deal['id'].toString() == dealId.toString()) {
-              // --- TAMBAHAN AMAN: Hentikan polling jika sudah DP Lunas ---
               if (deal['payment_status'] == 'Lunas' || deal['payment_status'] == 'DP Lunas') {
                 timer.cancel(); 
                 if (mounted && Navigator.canPop(context)) {
@@ -236,6 +233,23 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
                 ),
                 body: InAppWebView(
                   initialUrlRequest: URLRequest(url: WebUri(data['redirect_url'])),
+                  
+                  // --- TAMBAHAN BARU: DETEKSI REDIRECT URL (JEMBATAN) ---
+                  onLoadStop: (controller, url) async {
+                    // Jika URL mengandung kata 'payment-success', tutup WebView
+                    if (url != null && url.toString().contains('payment-success')) {
+                      _pollingTimer?.cancel();
+                      if (mounted && Navigator.canPop(context)) {
+                        Navigator.pop(context); 
+                        _fetchPayments(); 
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Pembayaran Selesai!'), backgroundColor: Colors.green),
+                        );
+                      }
+                    }
+                  },
+                  // ------------------------------------------------------
+                  
                 ),
               ),
             ),

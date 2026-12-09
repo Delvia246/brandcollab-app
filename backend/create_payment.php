@@ -14,9 +14,9 @@ $data = json_decode(file_get_contents("php://input"));
 if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal_id)) {
     $order_id = $data->order_id;
     $gross_amount = (int)$data->gross_amount; 
-    $deal_id = (int)$data->deal_id; // --- TAMBAHAN: Pastikan integer ---
+    $deal_id = (int)$data->deal_id; 
 
-    // --- PERBAIKAN KEAMANAN: PREPARED STATEMENTS (INSERT PAYMENTS) ---
+    // --- KODE ASLIMU TETAP UTUH ---
     $queryPayment = "INSERT INTO payments (deal_id, midtrans_order_id, amount, status) VALUES (?, ?, ?, 'Pending')";
     $stmt1 = $koneksi->prepare($queryPayment);
     if ($stmt1) {
@@ -25,7 +25,6 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
         $stmt1->close();
     }
 
-    // --- PERBAIKAN KEAMANAN: PREPARED STATEMENTS (UPDATE DEALS) ---
     $queryUpdate = "UPDATE deals SET midtrans_order_id = ? WHERE id = ?";
     $stmt2 = $koneksi->prepare($queryUpdate);
     if ($stmt2) {
@@ -34,14 +33,18 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
         $stmt2->close();
     }
 
+    // --- TAMBAHAN: CALLBACK FINISH REDIRECT ---
     $transaction_data = array(
         'transaction_details' => array(
             'order_id' => $order_id,
             'gross_amount' => $gross_amount,
+        ),
+        'callbacks' => array(
+            'finish' => 'http://localhost:53338/payment-success' // URL Jembatan
         )
     );
 
-    // KODE CURL KE MIDTRANS TETAP UTUH 100%
+    // KODE CURL TETAP UTUH
     $curl = curl_init();
     curl_setopt_array($curl, array(
         CURLOPT_URL => "https://app.sandbox.midtrans.com/snap/v1/transactions",
