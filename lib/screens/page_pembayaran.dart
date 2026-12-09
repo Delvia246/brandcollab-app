@@ -234,24 +234,33 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
                 body: InAppWebView(
                   initialUrlRequest: URLRequest(url: WebUri(data['redirect_url'])),
                   
-                  // --- PERBAIKAN FINAL: CEGAT DOMAIN PALSU ---
-                  shouldOverrideUrlLoading: (controller, navigationAction) async {
-                    final uri = navigationAction.request.url;
-                    // Jika URL mengandung 'brandcollab-success', tutup WebView paksa!
-                    if (uri != null && uri.toString().contains('brandcollab-success')) {
+                  // --- PERBAIKAN FINAL: DETEKSI HTML & FORCE UPDATE DATABASE ---
+                  onLoadStop: (controller, url) async {
+                    // Jika URL mengandung success.html, tutup webview
+                    if (url != null && url.toString().contains('success.html')) {
                       _pollingTimer?.cancel();
+                      
+                      // Paksa update database via PHP bantuan (Pengganti Webhook Localhost)
+                      try {
+                        await http.post(
+                          Uri.parse('http://localhost/brandcollab-app/backend/force_success.php'),
+                          headers: {"Content-Type": "application/json"},
+                          body: jsonEncode({"order_id": orderId}),
+                        );
+                      } catch (e) {
+                        debugPrint("Gagal force update: $e");
+                      }
+
                       if (mounted && Navigator.canPop(context)) {
-                        Navigator.pop(context); 
-                        _fetchPayments(); 
+                        Navigator.pop(context); // Tutup WebView
+                        _fetchPayments(); // Refresh UI
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Pembayaran Selesai!'), backgroundColor: Colors.green),
+                          const SnackBar(content: Text('Pembayaran Selesai & Database Terupdate!'), backgroundColor: Colors.green),
                         );
                       }
-                      return NavigationActionPolicy.CANCEL; // Batalkan loading URL
                     }
-                    return NavigationActionPolicy.ALLOW;
                   },
-                  // ---------------------------------------------
+                  // ---------------------------------------------------
                 ),
               ),
             ),

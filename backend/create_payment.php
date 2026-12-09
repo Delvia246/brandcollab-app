@@ -32,14 +32,14 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
         $stmt2->close();
     }
 
-    // --- PERBAIKAN FINAL: GUNAKAN DOMAIN PALSU ---
+    // --- PERBAIKAN FINAL: ARAHKAN KE FILE HTML LOKAL ---
     $transaction_data = array(
         'transaction_details' => array(
             'order_id' => $order_id,
             'gross_amount' => $gross_amount,
         ),
         'callbacks' => array(
-            'finish' => 'https://brandcollab-success.com' // Domain palsu, pasti dicegat Flutter
+            'finish' => 'http://localhost/brandcollab-app/backend/success.html' 
         )
     );
 
