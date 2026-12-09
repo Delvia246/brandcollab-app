@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http; // IMPORT UNTUK API
-import 'dart:convert'; // IMPORT UNTUK JSON
-import 'package:shared_preferences/shared_preferences.dart'; // IMPORT UNTUK SESI LOGIN
+import 'package:http/http.dart' as http; 
+import 'dart:convert'; 
+import 'package:shared_preferences/shared_preferences.dart'; 
 import '../utils/app_colors.dart';
 import 'notifikasi_screen.dart'; 
 import 'detail_kerja_sama.dart'; 
 import '../models/kerja_sama_model.dart'; 
 import 'add_deal_wizard.dart'; 
-// TAMBAHKAN IMPORT INI (Sesuaikan dengan nama file dan class profilmu)
 import 'page_profil.dart'; 
 
 class PageHariIni extends StatefulWidget {
@@ -22,18 +21,30 @@ class PageHariIni extends StatefulWidget {
 class _PageHariIniState extends State<PageHariIni> {
   bool _isUploading = false;
   
-  // --- VARIABEL UNTUK DATA DINAMIS ---
   int _activeDealsCount = 0;
   int _deadlineCount = 0;
-  List<dynamic> _dealsList = []; // <-- VARIABEL BARU UNTUK FITUR SEARCH
+  List<dynamic> _dealsList = []; 
+
+  // --- TAMBAHAN: Variabel untuk menyimpan role dan email ---
+  String _userRole = 'Kreator';
+  String _userEmail = '';
 
   @override
   void initState() {
     super.initState();
+    _loadUserData(); // Panggil fungsi load data
     _fetchDashboardData(); 
   }
 
-  // --- FUNGSI UNTUK MENGAMBIL DATA DARI DATABASE ---
+  // --- TAMBAHAN: Fungsi Load Data Email & Role ---
+  Future<void> _loadUserData() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _userEmail = prefs.getString('user_email') ?? '';
+      _userRole = prefs.getString('user_role') ?? 'Kreator';
+    });
+  }
+
   Future<void> _fetchDashboardData() async {
     final prefs = await SharedPreferences.getInstance();
     int userId = prefs.getInt('user_id') ?? 1; 
@@ -64,7 +75,7 @@ class _PageHariIniState extends State<PageHariIni> {
           setState(() {
             _activeDealsCount = active;
             _deadlineCount = deadlines;
-            _dealsList = deals; // <-- SIMPAN DATA UNTUK FITUR SEARCH
+            _dealsList = deals; 
           });
         }
       }
@@ -79,6 +90,52 @@ class _PageHariIniState extends State<PageHariIni> {
     if (hour < 15) return 'Selamat Siang';
     if (hour < 19) return 'Selamat Sore';
     return 'Selamat Malam';
+  }
+
+  // --- TAMBAHAN: Fungsi Pop-up Switch Role ---
+  void _showRoleSwitcher() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Ganti Mode Tampilan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              const Text('Pilih tampilan aplikasi yang ingin kamu lihat.', style: TextStyle(fontSize: 13, color: Colors.grey)),
+              const SizedBox(height: 20),
+              ListTile(
+                leading: const Icon(Icons.storefront, color: AppColors.primary),
+                title: const Text('Masuk sebagai Brand'),
+                trailing: _userRole == 'Brand' ? const Icon(Icons.check_circle, color: Colors.green) : null,
+                onTap: () async {
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setString('user_role', 'Brand');
+                  setState(() => _userRole = 'Brand');
+                  if(mounted) Navigator.pop(context);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.person, color: AppColors.primary),
+                title: const Text('Masuk sebagai Kreator'),
+                trailing: _userRole == 'Kreator' ? const Icon(Icons.check_circle, color: Colors.green) : null,
+                onTap: () async {
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setString('user_role', 'Kreator');
+                  setState(() => _userRole = 'Kreator');
+                  if(mounted) Navigator.pop(context);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _handleRefresh() async {
@@ -205,9 +262,6 @@ class _PageHariIniState extends State<PageHariIni> {
     );
   }
 
-  // ==========================================
-  // FITUR BARU 1: PENCARIAN BRAND (DIALOG)
-  // ==========================================
   void _showSearchDialog() {
     String searchQuery = '';
     showDialog(
@@ -215,7 +269,6 @@ class _PageHariIniState extends State<PageHariIni> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            // Filter data berdasarkan pencarian
             List<dynamic> filteredDeals = _dealsList.where((deal) {
               String brand = deal['brand_name']?.toString().toLowerCase() ?? '';
               String campaign = deal['campaign_name']?.toString().toLowerCase() ?? '';
@@ -255,11 +308,10 @@ class _PageHariIniState extends State<PageHariIni> {
                                   title: Text(deal['brand_name'] ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.bold)),
                                   subtitle: Text(deal['campaign_name'] ?? '-'),
                                   onTap: () {
-                                    Navigator.pop(context); // Tutup dialog search
+                                    Navigator.pop(context); 
                                     
-                                    // Siapkan data untuk masuk ke DetailKerjaSama
                                     final dataDetail = KerjaSama(
-                                      id: int.tryParse(deal['id'].toString()) ?? 0, // <-- TAMBAHAN ID
+                                      id: int.tryParse(deal['id'].toString()) ?? 0, 
                                       brandName: deal['brand_name'] ?? 'Unknown',
                                       campaignName: deal['campaign_name'] ?? '-',
                                       platform: deal['platform'] ?? 'TikTok',
@@ -288,9 +340,6 @@ class _PageHariIniState extends State<PageHariIni> {
     );
   }
 
-  // ==========================================
-  // FITUR BARU 2: BOTTOM SHEET PERLU PERHATIAN
-  // ==========================================
   void _showAttentionDetail(String type) {
     showModalBottomSheet(
       context: context,
@@ -314,7 +363,6 @@ class _PageHariIniState extends State<PageHariIni> {
               ),
               const SizedBox(height: 16),
               
-              // List Dummy sebagai contoh (Nanti bisa diambil dari API database)
               if (type == 'deadline') ...[
                 _buildDetailItem('Glow Lab', 'Upload Draft Tiktok 1 - Hari ini 18.00'),
                 _buildDetailItem('Somethinc', 'Kirim Brief Konten - Besok 12.00'),
@@ -365,7 +413,7 @@ class _PageHariIniState extends State<PageHariIni> {
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(bottom: 90.0),
         child: FloatingActionButton(
-          heroTag: 'fab_hari_ini', // <--- INI TAMBAHANNYA (1 BARIS SAJA)
+          heroTag: 'fab_hari_ini', 
           onPressed: _showAddMenu,
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
@@ -387,21 +435,41 @@ class _PageHariIniState extends State<PageHariIni> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // --- FITUR BARU 3: GREETING BISA DIKLIK KE PROFIL ---
+                    // --- TAMBAHAN: Modifikasi Greeting agar bisa diklik ---
                     Expanded(
                       child: GestureDetector(
                         onTap: () {
-                          // Ganti 'PageProfil' dengan nama class di file page_profil.dart kamu
-                          Navigator.push(
-                            context, 
-                            MaterialPageRoute(builder: (context) => const PageProfil()) // <-- Pastikan class PageProfil ada
-                          );
+                          // Jika email nabila, munculkan popup switch role
+                          if (_userEmail == 'nabila@gmail.com') {
+                            _showRoleSwitcher();
+                          } else {
+                            // Jika user lain, klik ke halaman profil
+                            Navigator.push(
+                              context, 
+                              MaterialPageRoute(builder: (context) => const PageProfil()) 
+                            );
+                          }
                         },
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('${_getGreeting()}, ${widget.namaUser}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-                            Text('Semua collab aman, siap gas!', style: TextStyle(fontSize: 12, color: AppColors.textSecondary.withValues(alpha: 0.8))),
+                            Row(
+                              children: [
+                                Text('${_getGreeting()}, ${widget.namaUser}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                                // Ikon panah bawah hanya muncul untuk nabila
+                                if (_userEmail == 'nabila@gmail.com')
+                                  const Padding(
+                                    padding: EdgeInsets.only(left: 4.0),
+                                    child: Icon(Icons.keyboard_arrow_down, size: 20, color: AppColors.primary),
+                                  ),
+                              ],
+                            ),
+                            Text(
+                              _userEmail == 'nabila@gmail.com' 
+                                  ? 'Mode: $_userRole (Klik untuk ganti)' // Teks indikator mode
+                                  : 'Semua collab aman, siap gas!', 
+                              style: TextStyle(fontSize: 12, color: AppColors.textSecondary.withValues(alpha: 0.8))
+                            ),
                           ],
                         ),
                       ),
@@ -409,7 +477,6 @@ class _PageHariIniState extends State<PageHariIni> {
                     Row(
                       children: [
                         GestureDetector(
-                          // Memanggil fungsi pencarian baru
                           onTap: _showSearchDialog, 
                           child: _buildIconBtn(Icons.search)
                         ),
@@ -429,6 +496,7 @@ class _PageHariIniState extends State<PageHariIni> {
                 ),
                 const SizedBox(height: 24),
 
+                // ... (SISA KODE UI DASHBOARD TETAP UTUH SEPERTI ASLINYA) ...
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
@@ -476,7 +544,6 @@ class _PageHariIniState extends State<PageHariIni> {
 
                 const Text('Perlu Perhatian', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
                 const SizedBox(height: 12),
-                // --- FITUR BARU 4: MEMANGGIL BOTTOM SHEET ---
                 _buildInteractiveItem(Icons.error_outline, '3 deadline dalam 7 hari', Colors.orange, () => _showAttentionDetail('deadline')),
                 _buildInteractiveItem(Icons.edit_note, '2 revisi belum selesai', AppColors.primary, () => _showAttentionDetail('revisi')),
                 _buildInteractiveItem(Icons.inventory, 'Sample belum diterima: Kerja Sama', AppColors.textSecondary, () => _showAttentionDetail('sample')),
@@ -491,7 +558,7 @@ class _PageHariIniState extends State<PageHariIni> {
                   child: InkWell(
                     onTap: () {
                       final dummyData = KerjaSama(
-                        id: 1, // <-- TAMBAHAN ID
+                        id: 1, 
                         brandName: 'Glow Lab',
                         campaignName: 'Review serum Glow Lab',
                         platform: 'TikTok',

@@ -23,7 +23,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
-  // --- CLIENT ID SUDAH DIMASUKKAN DI SINI ---
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     clientId: '1052121368905-u2j53iees15mg1bvmtbbif8go2gdnq78.apps.googleusercontent.com', 
   );
@@ -72,15 +71,21 @@ class _LoginScreenState extends State<LoginScreen> {
       if (data['status'] == 'success') {
         String namaUser = data['user']['nama'] ?? 'Kreator';
         String usernameUser = data['user']['username'] ?? 'user';
-        
-        // --- PERBAIKAN: Mencegah error tipe data String ke Int ---
         int userId = int.tryParse(data['user']['id'].toString()) ?? 0;
+        
+        // --- TAMBAHAN: Tangkap email dan role dari database ---
+        String emailUser = data['user']['email'] ?? _emailController.text;
+        String roleUser = data['user']['role'] ?? 'Kreator';
         
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('user_nama', namaUser);
         await prefs.setString('user_username', usernameUser);
         await prefs.setBool('is_logged_in', true);
         await prefs.setInt('user_id', userId);
+        
+        // --- TAMBAHAN: Simpan email dan role ke SharedPreferences ---
+        await prefs.setString('user_email', emailUser);
+        await prefs.setString('user_role', roleUser);
 
         if (!mounted) return; 
         Navigator.pushReplacement(
@@ -107,14 +112,10 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  // --- PERBAIKAN FINAL: LOGIKA GOOGLE SIGN IN ---
   Future<void> _handleGoogleSignIn() async {
     setState(() => _isLoading = true);
     try {
-      // 1. Coba signInSilently terlebih dahulu (lebih andal untuk Web)
       GoogleSignInAccount? googleUser = await _googleSignIn.signInSilently();
-      
-      // 2. Jika belum login, baru tampilkan popup signIn
       googleUser ??= await _googleSignIn.signIn();
       
       if (googleUser == null) {
@@ -122,11 +123,9 @@ class _LoginScreenState extends State<LoginScreen> {
         return; 
       }
 
-      // 3. Dapatkan authentication
       GoogleSignInAuthentication googleAuth = await googleUser.authentication;
       String? idToken = googleAuth.idToken;
 
-      // 4. Jika idToken masih null (masalah umum di Web), lakukan re-autentikasi paksa
       if (idToken == null) {
         final reAuthUser = await _googleSignIn.signInSilently(reAuthenticate: true);
         if (reAuthUser != null) {
@@ -135,12 +134,10 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       }
 
-      // 5. Jika tetap null, lempar error
       if (idToken == null) {
         throw Exception("Gagal mendapatkan ID Token. Pastikan Client ID Web sudah benar.");
       }
 
-      // --- Kode di bawah ini sama persis seperti aslimu ---
       final response = await http.post(
         Uri.parse('http://localhost/brandcollab-app/backend/google_login.php'),
         headers: {"Content-Type": "application/json"},
@@ -154,15 +151,19 @@ class _LoginScreenState extends State<LoginScreen> {
       if (data['status'] == 'success') {
         String namaUser = data['nama'] ?? 'Kreator';
         String usernameUser = data['username'] ?? 'user';
-        
-        // --- PERBAIKAN: Mencegah error tipe data String ke Int ---
         int userId = int.tryParse(data['user_id'].toString()) ?? 0;
+        
+        // --- TAMBAHAN: Simpan email dari Google dan set default role ---
+        String emailUser = googleUser.email;
         
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('user_nama', namaUser);
         await prefs.setString('user_username', usernameUser);
         await prefs.setBool('is_logged_in', true);
         await prefs.setInt('user_id', userId);
+        
+        await prefs.setString('user_email', emailUser);
+        await prefs.setString('user_role', 'Kreator'); // Default role untuk Google Login
 
         if (!mounted) return; 
         Navigator.pushReplacement(
@@ -196,6 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SingleChildScrollView(
         child: Column(
           children: [
+            // ... (KODE UI ASLIMU TETAP UTUH DI SINI) ...
             Container(
               height: 280,
               width: double.infinity,

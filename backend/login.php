@@ -26,7 +26,6 @@ if (!empty($data->email) && !empty($data->password)) {
     $email = $data->email;
     $password = $data->password;
 
-    // PERBAIKAN: Menggunakan Prepared Statement agar lebih aman
     $stmt = $koneksi->prepare("SELECT * FROM users WHERE email = ?");
     $stmt->bind_param("s", $email);
     $stmt->execute();
@@ -34,7 +33,6 @@ if (!empty($data->email) && !empty($data->password)) {
 
     if ($result->num_rows > 0) {
         $row = $result->fetch_assoc();
-        // Catatan: Untuk production, password harus di-hash. Untuk saat ini kita biarkan dulu.
         if ($password == $row['password']) {
             echo json_encode([
                 "status" => "success",
@@ -42,7 +40,10 @@ if (!empty($data->email) && !empty($data->password)) {
                 "user" => [
                     "id" => $row['id'], 
                     "nama" => $row['nama_lengkap'],
-                    "username" => $row['username']
+                    "username" => $row['username'],
+                    // --- TAMBAHAN: Kirim email dan role ke Flutter ---
+                    "email" => $row['email'], 
+                    "role" => $row['role'] ?? 'Kreator' 
                 ]
             ]);
         } else {
