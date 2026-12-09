@@ -21,7 +21,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   
   String _myRole = 'Kreator'; 
   
-  // --- STATE BARU UNTUK RATING ---
   int _currentRating = 0; 
   bool _isReviewed = false;
 
@@ -54,8 +53,8 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     {'title': 'Laporan performa konten', 'date': 'Senin, 8 Des', 'isDone': false},
   ];
 
-  // --- FUNGSI BARU: POP-UP RATING ---
   void _showRatingDialog() {
+    if (!mounted) return; // <-- TAMBAHAN
     int tempRating = _currentRating == 0 ? 5 : _currentRating;
     TextEditingController commentController = TextEditingController();
 
@@ -120,8 +119,8 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- FUNGSI BARU: KIRIM RATING KE DATABASE ---
   Future<void> _submitReview(int rating, String comment) async {
+    if (!mounted) return; // <-- TAMBAHAN
     showDialog(context: context, barrierDismissible: false, builder: (c) => const Center(child: CircularProgressIndicator(color: AppColors.primary)));
     
     final prefs = await SharedPreferences.getInstance();
@@ -221,7 +220,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                         }),
                       );
 
-                      if (!context.mounted) return;
+                      if (!mounted) return; // <-- PERBAIKAN: pakai mounted state widget utama
 
                       final data = jsonDecode(response.body);
                       
@@ -241,7 +240,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                         );
                       }
                     } catch (e) {
-                      if (!context.mounted) return; 
+                      if (!mounted) return; 
                       setStateDialog(() => isSubmitting = false);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
@@ -265,6 +264,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   Future<void> _reviewContent(int dealId, String action) async {
+    if (!mounted) return; // <-- TAMBAHAN
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -313,7 +313,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   Future<void> _completeDeal(int dealId) async {
-    bool confirm = await showDialog(
+    bool? confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Tandai Selesai?'),
@@ -330,6 +330,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
 
     if (confirm != true) return;
+    if (!mounted) return; // <-- TAMBAHAN PENGAMAN
 
     showDialog(
       context: context,
@@ -352,7 +353,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
         setState(() {
           _dealStatus = 'Selesai';
         });
-        // --- TAMBAHAN: OTOMATIS MUNCULKAN POP-UP RATING SETELAH SELESAI ---
         _showRatingDialog(); 
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -655,7 +655,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        // --- TAMBAHAN UI: JIKA SUDAH SELESAI, TAMPILKAN RATING DI ATAS ---
         if (_dealStatus == 'Selesai') ...[
           Container(
             margin: const EdgeInsets.only(bottom: 20),
@@ -696,7 +695,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             ),
           )
         ],
-        // -----------------------------------------------------------------
 
         const Text('Info kerja sama', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         const SizedBox(height: 12),

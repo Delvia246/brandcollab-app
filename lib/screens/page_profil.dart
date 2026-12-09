@@ -55,12 +55,10 @@ class _PageProfilState extends State<PageProfil> {
         Uri.parse('http://localhost/brandcollab-app/backend/get_profile.php?user_id=$userId')
       );
       
-      // --- TAMBAHAN UNTUK DEBUGGING ---
       debugPrint("RESPON PROFIL: ${response.body}"); 
       if (response.body.isEmpty) {
         throw Exception("Server mengembalikan respon kosong.");
       }
-      // --------------------------------
 
       final data = jsonDecode(response.body);
 
@@ -130,9 +128,7 @@ class _PageProfilState extends State<PageProfil> {
                       Text(_namaTampil, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
                       Text('@$_usernameTampil', style: const TextStyle(fontSize: 14, color: AppColors.textSecondary)),
                       
-                      // --- TAMBAHAN: TAMPILKAN EMAIL ---
                       Text(_emailTampil, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                      // --------------------------------
 
                       const SizedBox(height: 8),
                       Container(

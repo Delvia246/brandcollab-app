@@ -40,7 +40,7 @@ class _PageHariIniState extends State<PageHariIni> {
 
   Future<void> _loadUserData() async {
     final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return; // <-- TAMBAHAN
+    if (!mounted) return; 
     setState(() {
       _userEmail = prefs.getString('user_email') ?? '';
       _userRole = prefs.getString('user_role') ?? 'Kreator';
@@ -95,7 +95,7 @@ class _PageHariIniState extends State<PageHariIni> {
         }
       }
     } catch (e) {
-      debugPrint("Error fetch dashboard: $e"); // <-- PERBAIKAN: print jadi debugPrint
+      debugPrint("Error fetch dashboard: $e"); 
     }
   }
 
@@ -130,7 +130,7 @@ class _PageHariIniState extends State<PageHariIni> {
                 onTap: () async {
                   final prefs = await SharedPreferences.getInstance();
                   await prefs.setString('user_role', 'Brand');
-                  if (!context.mounted) return; // <-- PERBAIKAN
+                  if (!context.mounted) return; 
                   setState(() => _userRole = 'Brand');
                   Navigator.pop(context);
                 },
@@ -142,7 +142,7 @@ class _PageHariIniState extends State<PageHariIni> {
                 onTap: () async {
                   final prefs = await SharedPreferences.getInstance();
                   await prefs.setString('user_role', 'Kreator');
-                  if (!context.mounted) return; // <-- PERBAIKAN
+                  if (!context.mounted) return; 
                   setState(() => _userRole = 'Kreator');
                   Navigator.pop(context);
                 },
@@ -171,8 +171,6 @@ class _PageHariIniState extends State<PageHariIni> {
       ),
     );
   }
-
-  // --- FUNGSI _handleUpload SUDAH DIHAPUS KARENA TIDAK TERPAKAI ---
 
   void _showAddTaskDialog() {
     showDialog(
