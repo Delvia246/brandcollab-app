@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http; // TAMBAHAN: Untuk API
-import 'dart:convert'; // TAMBAHAN: Untuk JSON
+import 'package:http/http.dart' as http; 
+import 'dart:convert'; 
 import 'package:shared_preferences/shared_preferences.dart'; 
 import '../utils/app_colors.dart';
 import 'login_screen.dart';
@@ -27,7 +27,6 @@ class _PageProfilState extends State<PageProfil> {
   String _namaTampil = '';
   String _usernameTampil = '';
 
-  // --- STATE BARU UNTUK DATA DINAMIS ---
   bool _isLoading = true;
   String _emailTampil = '-';
   String _roleTampil = 'Kreator';
@@ -41,17 +40,13 @@ class _PageProfilState extends State<PageProfil> {
     super.initState();
     _namaTampil = widget.namaUser ?? 'User'; 
     _usernameTampil = widget.usernameUser ?? 'user';
-    
-    // Panggil fungsi ambil data profil
     _fetchProfileData();
   }
 
-  // --- FUNGSI BARU: AMBIL DATA DARI DATABASE ---
   Future<void> _fetchProfileData() async {
     final prefs = await SharedPreferences.getInstance();
     int userId = prefs.getInt('user_id') ?? 1;
 
-    // Ambil data dasar dari memori dulu agar UI tidak kosong saat loading
     _namaTampil = prefs.getString('user_nama') ?? widget.namaUser ?? 'User';
     _usernameTampil = prefs.getString('user_username') ?? widget.usernameUser ?? 'user';
 
@@ -60,6 +55,13 @@ class _PageProfilState extends State<PageProfil> {
         Uri.parse('http://localhost/brandcollab-app/backend/get_profile.php?user_id=$userId')
       );
       
+      // --- TAMBAHAN UNTUK DEBUGGING ---
+      debugPrint("RESPON PROFIL: ${response.body}"); 
+      if (response.body.isEmpty) {
+        throw Exception("Server mengembalikan respon kosong.");
+      }
+      // --------------------------------
+
       final data = jsonDecode(response.body);
 
       if (data['status'] == 'success') {
@@ -75,6 +77,9 @@ class _PageProfilState extends State<PageProfil> {
             _isLoading = false;
           });
         }
+      } else {
+        if (mounted) setState(() => _isLoading = false);
+        debugPrint("Pesan Error dari PHP: ${data['message']}");
       }
     } catch (e) {
       debugPrint("Error fetch profil: $e");
@@ -124,8 +129,12 @@ class _PageProfilState extends State<PageProfil> {
                       const SizedBox(height: 16),
                       Text(_namaTampil, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
                       Text('@$_usernameTampil', style: const TextStyle(fontSize: 14, color: AppColors.textSecondary)),
-                      const SizedBox(height: 4),
-                      // Badge Role
+                      
+                      // --- TAMBAHAN: TAMPILKAN EMAIL ---
+                      Text(_emailTampil, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      // --------------------------------
+
+                      const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
@@ -142,7 +151,6 @@ class _PageProfilState extends State<PageProfil> {
                 ),
                 const SizedBox(height: 30),
 
-                // --- TAMBAHAN BARU: KARTU STATISTIK & RATING ---
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
@@ -180,7 +188,6 @@ class _PageProfilState extends State<PageProfil> {
                 ),
                 const SizedBox(height: 24),
 
-                // --- TAMBAHAN BARU: DAFTAR ULASAN TERBARU ---
                 if (_listUlasan.isNotEmpty) ...[
                   const Align(
                     alignment: Alignment.centerLeft,
@@ -225,32 +232,11 @@ class _PageProfilState extends State<PageProfil> {
                   }),
                   const SizedBox(height: 24),
                 ],
-                // ------------------------------------------------
 
-                _buildMenuItem(
-                  context, 
-                  Icons.person_outline, 
-                  'Edit Profil', 
-                  const EditProfileScreen()
-                ),
-                _buildMenuItem(
-                  context, 
-                  Icons.account_balance_wallet_outlined, 
-                  'Info Pembayaran', 
-                  const InfoPembayaranScreen()
-                ),
-                _buildMenuItem(
-                  context, 
-                  Icons.notifications_none, 
-                  'Pengaturan Notifikasi', 
-                  const PengaturanNotifikasiScreen()
-                ),
-                _buildMenuItem(
-                  context, 
-                  Icons.help_outline, 
-                  'Bantuan & FAQ', 
-                  const BantuanScreen()
-                ),
+                _buildMenuItem(context, Icons.person_outline, 'Edit Profil', const EditProfileScreen()),
+                _buildMenuItem(context, Icons.account_balance_wallet_outlined, 'Info Pembayaran', const InfoPembayaranScreen()),
+                _buildMenuItem(context, Icons.notifications_none, 'Pengaturan Notifikasi', const PengaturanNotifikasiScreen()),
+                _buildMenuItem(context, Icons.help_outline, 'Bantuan & FAQ', const BantuanScreen()),
                 
                 const SizedBox(height: 30),
                 const Divider(color: AppColors.border, thickness: 1),
