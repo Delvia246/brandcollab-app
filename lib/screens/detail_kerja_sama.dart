@@ -20,6 +20,10 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   late String _dealStatus; 
   
   String _myRole = 'Kreator'; 
+  
+  // --- STATE BARU UNTUK RATING ---
+  int _currentRating = 0; 
+  bool _isReviewed = false;
 
   @override
   void initState() {
@@ -33,7 +37,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
 
   Future<void> _loadRole() async {
     final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return; // <-- PERBAIKAN
+    if (!mounted) return; 
     setState(() {
       _myRole = prefs.getString('user_role') ?? 'Kreator';
     });
@@ -49,6 +53,117 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     {'title': 'Kirim draft ke WhatsApp Brand', 'date': 'Besok, 10.00', 'isDone': false},
     {'title': 'Laporan performa konten', 'date': 'Senin, 8 Des', 'isDone': false},
   ];
+
+  // --- FUNGSI BARU: POP-UP RATING ---
+  void _showRatingDialog() {
+    int tempRating = _currentRating == 0 ? 5 : _currentRating;
+    TextEditingController commentController = TextEditingController();
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: const Text('Beri Rating & Ulasan', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Bagaimana pengalaman kerja samamu?', style: TextStyle(fontSize: 13, color: Colors.grey)),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(5, (index) {
+                      return IconButton(
+                        icon: Icon(
+                          index < tempRating ? Icons.star : Icons.star_border,
+                          color: Colors.amber,
+                          size: 36,
+                        ),
+                        onPressed: () {
+                          setDialogState(() => tempRating = index + 1);
+                        },
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: commentController,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      hintText: 'Tulis ulasanmu di sini (opsional)...',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    Navigator.pop(dialogContext); 
+                    await _submitReview(tempRating, commentController.text);
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                  child: const Text('Kirim Ulasan', style: TextStyle(color: Colors.white)),
+                ),
+              ],
+            );
+          }
+        );
+      },
+    );
+  }
+
+  // --- FUNGSI BARU: KIRIM RATING KE DATABASE ---
+  Future<void> _submitReview(int rating, String comment) async {
+    showDialog(context: context, barrierDismissible: false, builder: (c) => const Center(child: CircularProgressIndicator(color: AppColors.primary)));
+    
+    final prefs = await SharedPreferences.getInstance();
+    int userId = prefs.getInt('user_id') ?? 1;
+
+    try {
+      final response = await http.post(
+        Uri.parse('http://localhost/brandcollab-app/backend/submit_review.php'),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "deal_id": widget.data.id,
+          "reviewer_id": userId,
+          "rating": rating,
+          "comment": comment,
+        }),
+      );
+
+      if (!mounted) return;
+      Navigator.pop(context); 
+
+      final data = jsonDecode(response.body);
+      if (data['status'] == 'success') {
+        setState(() {
+          _currentRating = rating;
+          _isReviewed = true;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Terima kasih atas ulasanmu!'), backgroundColor: Colors.green),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+      );
+    }
+  }
 
   Future<void> _submitContentLink(int dealId) async {
     final TextEditingController linkController = TextEditingController();
@@ -237,9 +352,8 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
         setState(() {
           _dealStatus = 'Selesai';
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kerja sama telah diselesaikan!'), backgroundColor: Colors.green),
-        );
+        // --- TAMBAHAN: OTOMATIS MUNCULKAN POP-UP RATING SETELAH SELESAI ---
+        _showRatingDialog(); 
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
@@ -541,6 +655,49 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        // --- TAMBAHAN UI: JIKA SUDAH SELESAI, TAMPILKAN RATING DI ATAS ---
+        if (_dealStatus == 'Selesai') ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 20),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)],
+            ),
+            child: Column(
+              children: [
+                const Text('Kerja Sama Telah Selesai', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary)),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(5, (index) {
+                    return Icon(
+                      index < _currentRating ? Icons.star : Icons.star_border,
+                      color: Colors.amber,
+                      size: 30,
+                    );
+                  }),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => _showRatingDialog(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _isReviewed ? Colors.grey : AppColors.primary,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: Text(_isReviewed ? 'Ubah Ulasan' : 'Beri Rating & Ulasan', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  ),
+                )
+              ],
+            ),
+          )
+        ],
+        // -----------------------------------------------------------------
+
         const Text('Info kerja sama', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         const SizedBox(height: 12),
         Container(
@@ -824,7 +981,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             ],
           ),
           const SizedBox(height: 12),
-          // --- PERBAIKAN WARNING: Hapus .toList() ---
           ...links.map((singleLink) {
             if (singleLink.isEmpty) return const SizedBox.shrink();
             
@@ -857,7 +1013,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                 ],
               ),
             );
-          }), // <-- .toList() dihapus di sini
+          }),
         ],
       ),
     );
