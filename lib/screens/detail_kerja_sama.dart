@@ -14,14 +14,14 @@ class DetailKerjaSama extends StatefulWidget {
 }
 
 class _DetailKerjaSamaState extends State<DetailKerjaSama> {
-  // --- TAMBAHAN BARU: Gunakan late agar nilainya diambil dari database ---
+  // --- TAMBAHAN: Gunakan late agar nilainya diambil dari database ---
   late String _contentLink; 
   late String _contentStatus;
 
   @override
   void initState() {
     super.initState();
-    // --- TAMBAHAN BARU: Inisialisasi data saat halaman dibuka ---
+    // --- TAMBAHAN: Inisialisasi data saat halaman dibuka ---
     _contentLink = widget.data.contentLink;
     _contentStatus = widget.data.contentStatus;
   }

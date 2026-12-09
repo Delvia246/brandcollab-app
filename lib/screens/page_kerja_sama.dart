@@ -60,8 +60,7 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
                 progress: step / 3.0, 
                 deadline: item['deadline'] ?? '-',
                 paymentStatus: item['payment_status'] ?? 'Menunggu',
-                
-                // --- TAMBAHAN BARU: Menyambungkan data konten dari database ---
+                // --- TAMBAHAN: Menyambungkan data konten dari database ---
                 contentLink: item['content_link'] ?? '',
                 contentStatus: item['content_status'] ?? 'Belum Submit',
               ),
