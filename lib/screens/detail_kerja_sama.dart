@@ -17,6 +17,8 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   // --- TAMBAHAN: Gunakan late agar nilainya diambil dari database ---
   late String _contentLink; 
   late String _contentStatus;
+  // --- TAMBAHAN: State untuk melacak status kerja sama (Berjalan/Selesai) ---
+  late String _dealStatus; 
 
   @override
   void initState() {
@@ -24,6 +26,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     // --- TAMBAHAN: Inisialisasi data saat halaman dibuka ---
     _contentLink = widget.data.contentLink;
     _contentStatus = widget.data.contentStatus;
+    _dealStatus = widget.data.status; // <-- TAMBAHAN
   }
 
   final List<Map<String, dynamic>> _payments = [
@@ -171,6 +174,65 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(data['message']), backgroundColor: Colors.green),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  // --- FUNGSI BARU: TANDAI SELESAI (CLOSING) ---
+  Future<void> _completeDeal(int dealId) async {
+    // Tampilkan konfirmasi dulu
+    bool confirm = await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Tandai Selesai?'),
+        content: const Text('Kerja sama ini akan dipindahkan ke tab Arsip. Pastikan semua urusan sudah beres ya.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true), 
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            child: const Text('Ya, Selesai', style: TextStyle(color: Colors.white))
+          ),
+        ],
+      )
+    );
+
+    if (confirm != true) return;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+    );
+
+    try {
+      final response = await http.post(
+        Uri.parse('http://localhost/brandcollab-app/backend/complete_deal.php'),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({"deal_id": dealId}),
+      );
+
+      if (!mounted) return;
+      Navigator.pop(context); // Tutup loading
+
+      final data = jsonDecode(response.body);
+      if (data['status'] == 'success') {
+        setState(() {
+          _dealStatus = 'Selesai';
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kerja sama telah diselesaikan!'), backgroundColor: Colors.green),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -360,10 +422,17 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      // --- UPDATE: Badge Status Dinamis ---
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(color: AppColors.mintGreen, borderRadius: BorderRadius.circular(6)),
-                        child: const Text('Berjalan', style: TextStyle(fontSize: 12, color: AppColors.textPrimary)),
+                        decoration: BoxDecoration(
+                          color: _dealStatus == 'Selesai' ? Colors.grey.shade300 : AppColors.mintGreen, 
+                          borderRadius: BorderRadius.circular(6)
+                        ),
+                        child: Text(
+                          _dealStatus, 
+                          style: const TextStyle(fontSize: 12, color: AppColors.textPrimary)
+                        ),
                       ),
                       const Text('40%', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary, fontSize: 12)),
                     ],
@@ -434,6 +503,32 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             ),
           ],
         ),
+        
+        // --- TAMBAHAN: TOMBOL STICKY TANDAI SELESAI ---
+        bottomNavigationBar: (_dealStatus != 'Selesai' && _contentStatus == 'Disetujui') 
+          ? Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, -5))],
+              ),
+              child: SafeArea(
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 55,
+                  child: ElevatedButton.icon(
+                    onPressed: () => _completeDeal(widget.data.id),
+                    icon: const Icon(Icons.check_circle_outline, color: Colors.white),
+                    label: const Text('Tandai Selesai', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
       ),
     );
   }
@@ -571,12 +666,10 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- TAB KONTEN (SUDAH DIPERBARUI DENGAN FITUR REVIEW) ---
   Widget _buildTabKonten() {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        // KONDISI 1: BELUM SUBMIT ATAU REVISI (Tampilan Kreator)
         if (_contentStatus == 'Belum Submit' || _contentStatus == 'Revisi') ...[
           Container(
             padding: const EdgeInsets.all(20),
@@ -625,7 +718,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             ),
           )
         ] 
-        // KONDISI 2: MENUNGGU REVIEW (Tampilan Brand)
         else if (_contentStatus == 'Menunggu Review') ...[
           _buildKontenItem('Konten Kerja Sama', _contentLink, _contentStatus),
           const SizedBox(height: 20),
@@ -661,7 +753,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             ],
           )
         ]
-        // KONDISI 3: DISETUJUI (Selesai)
         else ...[
           _buildKontenItem('Konten Kerja Sama (Disetujui)', _contentLink, _contentStatus),
         ]
@@ -669,9 +760,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- BAGIAN INI YANG DIPERBARUI AGAR MENDUKUNG 2 LINK ---
   Widget _buildKontenItem(String title, String link, String status) {
-    // Memisahkan link berdasarkan koma jika ada lebih dari satu
     List<String> links = link.split(',').map((e) => e.trim()).toList();
 
     return Container(
@@ -696,8 +785,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             ],
           ),
           const SizedBox(height: 12),
-          
-          // Menampilkan link satu per satu dalam bentuk kotak
           ...links.map((singleLink) {
             if (singleLink.isEmpty) return const SizedBox.shrink();
             
