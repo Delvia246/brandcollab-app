@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'dart:async'; // TAMBAHAN UNTUK TIMER
+import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/app_colors.dart';
 import 'detail_pendapatan_screen.dart'; 
@@ -234,10 +234,11 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
                 body: InAppWebView(
                   initialUrlRequest: URLRequest(url: WebUri(data['redirect_url'])),
                   
-                  // --- TAMBAHAN BARU: DETEKSI REDIRECT URL (JEMBATAN) ---
-                  onLoadStop: (controller, url) async {
-                    // Jika URL mengandung kata 'payment-success', tutup WebView
-                    if (url != null && url.toString().contains('payment-success')) {
+                  // --- PERBAIKAN: CEGAT URL SEBELUM DIMUAT ---
+                  shouldOverrideUrlLoading: (controller, navigationAction) async {
+                    final uri = navigationAction.request.url;
+                    // Jika URL mengandung payment-success, batalkan load & tutup WebView
+                    if (uri != null && uri.toString().contains('payment-success')) {
                       _pollingTimer?.cancel();
                       if (mounted && Navigator.canPop(context)) {
                         Navigator.pop(context); 
@@ -246,9 +247,11 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
                           const SnackBar(content: Text('Pembayaran Selesai!'), backgroundColor: Colors.green),
                         );
                       }
+                      return NavigationActionPolicy.CANCEL; // Jangan muat URL-nya!
                     }
+                    return NavigationActionPolicy.ALLOW;
                   },
-                  // ------------------------------------------------------
+                  // ---------------------------------------------
                   
                 ),
               ),
