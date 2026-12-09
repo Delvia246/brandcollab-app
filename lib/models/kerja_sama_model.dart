@@ -1,5 +1,5 @@
 class KerjaSama {
-  final int id; // <-- TAMBAHAN: Agar bisa mengirim ID ke database
+  final int id; 
   final String brandName;
   final String campaignName;
   final String platform;
@@ -7,9 +7,11 @@ class KerjaSama {
   final double progress; 
   final String deadline;
   final String paymentStatus; 
+  final String contentLink;
+  final String contentStatus;
 
   KerjaSama({
-    required this.id, // <-- TAMBAHAN
+    required this.id, 
     required this.brandName,
     required this.campaignName,
     required this.platform,
@@ -17,5 +19,7 @@ class KerjaSama {
     required this.progress,
     required this.deadline,
     required this.paymentStatus,
+    this.contentLink = '',
+    this.contentStatus = 'Belum Submit',
   });
 }

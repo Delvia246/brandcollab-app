@@ -14,8 +14,17 @@ class DetailKerjaSama extends StatefulWidget {
 }
 
 class _DetailKerjaSamaState extends State<DetailKerjaSama> {
-  String _contentLink = ''; 
-  String _contentStatus = 'Belum Submit';
+  // --- TAMBAHAN BARU: Gunakan late agar nilainya diambil dari database ---
+  late String _contentLink; 
+  late String _contentStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    // --- TAMBAHAN BARU: Inisialisasi data saat halaman dibuka ---
+    _contentLink = widget.data.contentLink;
+    _contentStatus = widget.data.contentStatus;
+  }
 
   final List<Map<String, dynamic>> _payments = [
     {'title': 'DP 50%', 'nominal': 'Rp 1.750.000', 'status': 'Lunas', 'color': AppColors.mintGreen},

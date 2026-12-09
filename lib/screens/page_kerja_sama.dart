@@ -47,13 +47,12 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
           _dealsData = data.map((item) {
             int step = int.tryParse(item['progress_step'].toString()) ?? 0;
             
-            // PERBAIKAN: Konversi is_archived agar aman dari tipe String maupun Int dari MySQL
             bool isArchived = item['is_archived']?.toString() == '1' || item['is_archived'] == 1;
 
             return {
               'id': item['id'], 
               'data': KerjaSama(
-                id: int.tryParse(item['id'].toString()) ?? 0, // <-- TAMBAHAN ID
+                id: int.tryParse(item['id'].toString()) ?? 0, 
                 brandName: item['brand_name'] ?? 'Unknown',
                 campaignName: item['campaign_name'] ?? 'Tanpa Judul',
                 platform: item['platform'] ?? 'TikTok',
@@ -61,6 +60,10 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
                 progress: step / 3.0, 
                 deadline: item['deadline'] ?? '-',
                 paymentStatus: item['payment_status'] ?? 'Menunggu',
+                
+                // --- TAMBAHAN BARU: Menyambungkan data konten dari database ---
+                contentLink: item['content_link'] ?? '',
+                contentStatus: item['content_status'] ?? 'Belum Submit',
               ),
               'paymentAmount': item['payment_amount'] ?? 'Rp 0',
               'platforms': [item['platform'] ?? 'TikTok'], 
@@ -77,37 +80,30 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     }
   }
 
-  // --- LOGIKA FILTER LOKAL (SUDAH DISEMPURNAKAN) ---
+  // --- LOGIKA FILTER LOKAL (TETAP UTUH) ---
   List<Map<String, dynamic>> get _filteredData {
     return _dealsData.where((item) {
       final data = item['data'] as KerjaSama;
       final isArchived = item['isArchived'] as bool;
       
-      // 1. Filter Search Bar
       final matchesSearch = data.brandName.toLowerCase().contains(_searchQuery.toLowerCase()) || 
                             data.campaignName.toLowerCase().contains(_searchQuery.toLowerCase());
       if (!matchesSearch) return false;
 
-      // 2. Filter Sub (Aktif, Selesai, Arsip)
       if (_activeSubFilter == 'Aktif' && (data.status == 'Selesai' || isArchived)) return false;
       if (_activeSubFilter == 'Selesai' && (data.status != 'Selesai' || isArchived)) return false;
       if (_activeSubFilter == 'Arsip' && !isArchived) return false;
 
-      // 3. FILTER ATAS (Semua, Bola di aku, Aktif, Deadline dekat)
       if (_activeFilter == 'Aktif') {
         if (data.status == 'Selesai' || isArchived) return false;
       } else if (_activeFilter == 'Bola di aku') {
-        // Logika: Tampilkan yang statusnya 'Menunggu' atau 'Revisi' (Bola di user)
         if (data.status != 'Menunggu' && data.status != 'Revisi') return false;
       } else if (_activeFilter == 'Deadline dekat') {
-        // Logika: Tampilkan yang punya deadline dan belum selesai
         if (data.deadline == '-' || data.deadline == 'Tanpa Deadline' || data.status == 'Selesai') return false;
       }
 
-      // 4. Filter Lanjutan (Status)
       if (_selectedStatusFilter.isNotEmpty && !_selectedStatusFilter.contains(data.status)) return false;
 
-      // 5. Filter Lanjutan (Platform)
       if (_selectedPlatformFilter.isNotEmpty) {
         bool hasPlatform = (item['platforms'] as List).any((p) => _selectedPlatformFilter.contains(p));
         if (!hasPlatform) return false;
@@ -275,7 +271,6 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        // --- PERBAIKAN: MENGHILANGKAN TOMBOL BACK KE SPLASH SCREEN ---
         automaticallyImplyLeading: false,
         backgroundColor: AppColors.background,
         elevation: 0,
