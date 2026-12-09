@@ -234,11 +234,11 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
                 body: InAppWebView(
                   initialUrlRequest: URLRequest(url: WebUri(data['redirect_url'])),
                   
-                  // --- PERBAIKAN FINAL: CEGAT URL FINISH.PHP ---
+                  // --- PERBAIKAN FINAL: CEGAT DOMAIN PALSU ---
                   shouldOverrideUrlLoading: (controller, navigationAction) async {
                     final uri = navigationAction.request.url;
-                    // Jika URL mengandung finish.php, tutup WebView paksa!
-                    if (uri != null && uri.toString().contains('finish.php')) {
+                    // Jika URL mengandung 'brandcollab-success', tutup WebView paksa!
+                    if (uri != null && uri.toString().contains('brandcollab-success')) {
                       _pollingTimer?.cancel();
                       if (mounted && Navigator.canPop(context)) {
                         Navigator.pop(context); 
@@ -251,6 +251,7 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
                     }
                     return NavigationActionPolicy.ALLOW;
                   },
+                  // ---------------------------------------------
                 ),
               ),
             ),

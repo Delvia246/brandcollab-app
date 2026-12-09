@@ -16,7 +16,6 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
     $gross_amount = (int)$data->gross_amount; 
     $deal_id = (int)$data->deal_id; 
 
-    // --- SIMPAN KE TABEL PAYMENTS ---
     $queryPayment = "INSERT INTO payments (deal_id, midtrans_order_id, amount, status) VALUES (?, ?, ?, 'Pending')";
     $stmt1 = $koneksi->prepare($queryPayment);
     if ($stmt1) {
@@ -25,7 +24,6 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
         $stmt1->close();
     }
 
-    // --- UPDATE TABEL DEALS ---
     $queryUpdate = "UPDATE deals SET midtrans_order_id = ? WHERE id = ?";
     $stmt2 = $koneksi->prepare($queryUpdate);
     if ($stmt2) {
@@ -34,18 +32,17 @@ if (!empty($data->order_id) && !empty($data->gross_amount) && !empty($data->deal
         $stmt2->close();
     }
 
-    // --- PERBAIKAN FINAL: URL FINISH DUMMY (BUKAN URL FLUTTER) ---
+    // --- PERBAIKAN FINAL: GUNAKAN DOMAIN PALSU ---
     $transaction_data = array(
         'transaction_details' => array(
             'order_id' => $order_id,
             'gross_amount' => $gross_amount,
         ),
         'callbacks' => array(
-            'finish' => 'http://localhost/brandcollab-app/backend/finish.php' // URL Jembatan
+            'finish' => 'https://brandcollab-success.com' // Domain palsu, pasti dicegat Flutter
         )
     );
 
-    // KODE CURL KE MIDTRANS
     $curl = curl_init();
     curl_setopt_array($curl, array(
         CURLOPT_URL => "https://app.sandbox.midtrans.com/snap/v1/transactions",
