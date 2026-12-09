@@ -669,7 +669,11 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
+  // --- BAGIAN INI YANG DIPERBARUI AGAR MENDUKUNG 2 LINK ---
   Widget _buildKontenItem(String title, String link, String status) {
+    // Memisahkan link berdasarkan koma jika ada lebih dari satu
+    List<String> links = link.split(',').map((e) => e.trim()).toList();
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -691,14 +695,42 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              const Icon(Icons.link, size: 16, color: AppColors.textSecondary),
-              const SizedBox(width: 4),
-              Expanded(child: Text(link, style: const TextStyle(fontSize: 12, color: Colors.blue, decoration: TextDecoration.underline), overflow: TextOverflow.ellipsis)),
-            ],
-          )
+          const SizedBox(height: 12),
+          
+          // Menampilkan link satu per satu dalam bentuk kotak
+          ...links.map((singleLink) {
+            if (singleLink.isEmpty) return const SizedBox.shrink();
+            
+            bool isTiktok = singleLink.contains('tiktok');
+            bool isIg = singleLink.contains('instagram');
+            
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.border)
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    isTiktok ? Icons.music_note : (isIg ? Icons.camera_alt : Icons.link), 
+                    size: 18, 
+                    color: AppColors.textSecondary
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      singleLink, 
+                      style: const TextStyle(fontSize: 12, color: Colors.blue, decoration: TextDecoration.underline), 
+                      overflow: TextOverflow.ellipsis
+                    )
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
         ],
       ),
     );
