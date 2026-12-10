@@ -73,36 +73,46 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
 
   // --- FUNGSI UPDATE TAKS (CENTANG) ---
   Future<void> _toggleTask(int taskId, bool currentStatus) async {
+    // 1. Ubah tampilan langsung (Optimistic UI) agar responsif
     setState(() {
-      final index = _tasks.indexWhere((t) => t['id'] == taskId);
+      final index = _tasks.indexWhere((t) => t['id'].toString() == taskId.toString());
       if (index != -1) {
-        _tasks[index]['isDone'] = !currentStatus;
+        _tasks[index]['is_done'] = currentStatus ? 0 : 1; 
       }
     });
 
     try {
-      await http.post(
+      // 2. Kirim ke database (angka 1 atau 0)
+      final response = await http.post(
         Uri.parse('http://localhost/brandcollab-app/backend/update_task.php'),
         headers: {"Content-Type": "application/json"},
         body: jsonEncode({
           "task_id": taskId,
-          "is_done": !currentStatus,
+          "is_done": currentStatus ? 0 : 1, 
         }),
       );
+      
+      if (response.statusCode != 200) {
+        throw Exception("Gagal update server");
+      }
     } catch (e) {
       debugPrint("Gagal update task: $e");
+      // 3. Jika gagal koneksi, kembalikan ke status semula (Rollback)
       if (mounted) {
         setState(() {
-          final index = _tasks.indexWhere((t) => t['id'] == taskId);
+          final index = _tasks.indexWhere((t) => t['id'].toString() == taskId.toString());
           if (index != -1) {
-            _tasks[index]['isDone'] = currentStatus;
+            _tasks[index]['is_done'] = currentStatus ? 1 : 0;
           }
         });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal terhubung ke server. Coba lagi.'), backgroundColor: Colors.red),
+        );
       }
     }
   }
 
-  // --- FUNGSI BARU: TAMBAH TAKS (POP-UP) ---
+  // --- FUNGSI TAMBAH TAKS (POP-UP) ---
   void _showAddTaskDialog() {
     final TextEditingController titleController = TextEditingController();
     final TextEditingController dateController = TextEditingController();
@@ -895,61 +905,68 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     return const Center(child: Text('Status Sample Produk di sini', style: TextStyle(color: AppColors.textSecondary)));
   }
 
-  // --- TAB TAKS DINAMIS (DENGAN TOMBOL TAMBAH) ---
+  // --- TAB TAKS DINAMIS (FINAL FIX LOGIKA CENTANG) ---
   Widget _buildTabTaks() {
     if (_isLoadingTasks) {
       return const Center(child: CircularProgressIndicator(color: AppColors.primary));
-    }
-    
-    if (_tasks.isEmpty) {
-      return const Center(child: Text('Belum ada tugas untuk kerja sama ini.', style: TextStyle(color: AppColors.textSecondary)));
     }
 
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        ..._tasks.map((task) {
-          bool isDone = task['isDone'] == true;
-          int taskId = int.tryParse(task['id'].toString()) ?? 0;
-
-          return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
-            child: Row(
-              children: [
-                GestureDetector(
-                  onTap: () => _toggleTask(taskId, isDone),
-                  child: Icon(
-                    isDone ? Icons.check_circle : Icons.radio_button_unchecked, 
-                    color: isDone ? AppColors.mintGreen : AppColors.border, 
-                    size: 24
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        task['title'] ?? 'Tugas', 
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold, 
-                          decoration: isDone ? TextDecoration.lineThrough : null, 
-                          color: isDone ? AppColors.textSecondary : AppColors.textPrimary
-                        )
-                      ),
-                      Text(task['date'] ?? '-', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                    ],
-                  ),
-                )
-              ],
+        // Jika kosong, tampilkan teks di dalam ListView
+        if (_tasks.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(
+              child: Text('Belum ada tugas untuk kerja sama ini.', style: TextStyle(color: AppColors.textSecondary)),
             ),
-          );
-        }).toList(),
-        
+          )
+        // Jika ada, tampilkan listnya
+        else
+          ..._tasks.map((task) {
+            // PERBAIKAN UTAMA: Deteksi angka 1 (Integer) dan "1" (String) dari MySQL
+            bool isDone = (task['is_done'] == 1 || task['is_done'] == '1' || task['is_done'] == true);
+            int taskId = int.tryParse(task['id'].toString()) ?? 0;
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => _toggleTask(taskId, isDone),
+                    child: Icon(
+                      isDone ? Icons.check_circle : Icons.radio_button_unchecked, 
+                      color: isDone ? AppColors.mintGreen : AppColors.border, 
+                      size: 24
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          task['title'] ?? 'Tugas', 
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold, 
+                            decoration: isDone ? TextDecoration.lineThrough : null, 
+                            color: isDone ? AppColors.textSecondary : AppColors.textPrimary
+                          )
+                        ),
+                        Text(task['due_date'] ?? task['date'] ?? '-', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                      ],
+                    ),
+                  )
+                ],
+              ),
+            );
+          }).toList(),
+          
         const SizedBox(height: 16),
-        // TOMBOL TAMBAH TAKS
+        // TOMBOL TAMBAH TAKS (SELALU MUNCUL DI PALING BAWAH)
         SizedBox(
           width: double.infinity,
           height: 50,
