@@ -19,6 +19,10 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   late String _contentStatus;
   late String _dealStatus; 
   
+  // --- STATE UNTUK SAMPLE (AGAR BISA UPDATE TANPA RESTART) ---
+  late String _sampleStatus;
+  late String _sampleResi;
+  
   String _myRole = 'Kreator'; 
   
   int _currentRating = 0; 
@@ -38,6 +42,10 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     _contentLink = widget.data.contentLink;
     _contentStatus = widget.data.contentStatus;
     _dealStatus = widget.data.status;
+    
+    // Inisialisasi state sample dari widget data
+    _sampleStatus = widget.data.sampleStatus;
+    _sampleResi = widget.data.sampleResi;
     
     _loadRole();
     _fetchTasks(); 
@@ -365,6 +373,109 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                   child: isSubmitting 
                     ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                     : const Text('Tambah', style: TextStyle(color: Colors.white)),
+                ),
+              ],
+            );
+          }
+        );
+      },
+    );
+  }
+
+  // --- [FUNGSI BARU]: POP-UP INPUT RESI SAMPLE (KHUSUS BRAND) ---
+  void _showInputResiDialog() {
+    final TextEditingController statusController = TextEditingController(text: _sampleStatus == 'Belum Dikirim' ? 'Sudah Dikirim' : _sampleStatus);
+    final TextEditingController resiController = TextEditingController(text: _sampleResi == '-' ? '' : _sampleResi);
+    bool isSubmitting = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: const Text('Kirim Sample', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: statusController,
+                    decoration: InputDecoration(
+                      labelText: 'Status Pengiriman',
+                      hintText: 'Contoh: Sudah Dikirim',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: resiController,
+                    decoration: InputDecoration(
+                      labelText: 'Nomor Resi',
+                      hintText: 'Contoh: JNE123456',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting ? null : () => Navigator.pop(dialogContext),
+                  child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+                ),
+                ElevatedButton(
+                  onPressed: isSubmitting ? null : () async {
+                    if (statusController.text.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Status tidak boleh kosong!'), backgroundColor: Colors.red),
+                      );
+                      return;
+                    }
+                    
+                    setDialogState(() => isSubmitting = true);
+
+                    try {
+                      final response = await http.post(
+                        Uri.parse('http://localhost/brandcollab-app/backend/update_sample.php'),
+                        headers: {"Content-Type": "application/json"},
+                        body: jsonEncode({
+                          "deal_id": widget.data.id,
+                          "sample_status": statusController.text.trim(),
+                          "sample_resi": resiController.text.trim().isEmpty ? '-' : resiController.text.trim(),
+                        }),
+                      );
+
+                      if (!mounted) return;
+                      final data = jsonDecode(response.body);
+
+                      if (data['status'] == 'success') {
+                        Navigator.pop(dialogContext);
+                        setState(() {
+                          _sampleStatus = statusController.text.trim();
+                          _sampleResi = resiController.text.trim().isEmpty ? '-' : resiController.text.trim();
+                        });
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Data sample berhasil diupdate!'), backgroundColor: Colors.green),
+                        );
+                      } else {
+                        setDialogState(() => isSubmitting = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+                        );
+                      }
+                    } catch (e) {
+                      if (!mounted) return;
+                      setDialogState(() => isSubmitting = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                  child: isSubmitting 
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Text('Simpan', style: TextStyle(color: Colors.white)),
                 ),
               ],
             );
@@ -1089,13 +1200,9 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- TAB SAMPLE DINAMIS (HANYA INI YANG DIUBAH) ---
+  // --- TAB SAMPLE DINAMIS (DENGAN FITUR INPUT RESI) ---
   Widget _buildTabSample() {
-    String statusSample = widget.data.sampleStatus;
-    String resiSample = widget.data.sampleResi;
-
-    // Cek apakah sudah dikirim atau belum
-    bool isShipped = statusSample.toLowerCase() != 'belum dikirim' && statusSample != 'null' && statusSample.isNotEmpty;
+    bool isShipped = _sampleStatus.toLowerCase() != 'belum dikirim' && _sampleStatus != 'null' && _sampleStatus.isNotEmpty;
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -1120,7 +1227,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
               const SizedBox(height: 16),
               
               Text(
-                statusSample, 
+                _sampleStatus, 
                 style: TextStyle(
                   fontSize: 16, 
                   fontWeight: FontWeight.bold,
@@ -1131,13 +1238,31 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
               const SizedBox(height: 8),
               
               Text(
-                isShipped ? 'Nomor Resi: $resiSample' : 'Brand belum mengirimkan sample untuk campaign ini.',
+                isShipped ? 'Nomor Resi: $_sampleResi' : 'Brand belum mengirimkan sample untuk campaign ini.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
             ],
           ),
         ),
+
+        // TOMBOL KHUSUS BRAND UNTUK MENGISI RESI
+        if (_myRole == 'Brand') ...[
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: ElevatedButton.icon(
+              onPressed: _showInputResiDialog,
+              icon: const Icon(Icons.edit_location_alt, color: Colors.white),
+              label: const Text('Input / Update Resi', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+        ]
       ],
     );
   }
