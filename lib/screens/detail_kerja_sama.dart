@@ -57,7 +57,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     _fetchTasks(); 
     _fetchRevisions(); 
     _fetchActivities(); 
-    _fetchPayments(); 
+    _fetchPayments(); // Panggil fungsi pembayaran
   }
 
   Future<void> _loadRole() async {
@@ -140,12 +140,19 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     }
   }
 
-  // --- FUNGSI AMBIL PEMBAYARAN DARI DATABASE ---
+  // --- FUNGSI AMBIL PEMBAYARAN DARI DATABASE (DENGAN DETEKTOR) ---
   Future<void> _fetchPayments() async {
     try {
       final response = await http.get(
         Uri.parse('http://localhost/brandcollab-app/backend/get_payments.php?deal_id=${widget.data.id}')
       );
+      
+      // DETEKTOR: Cek di terminal VS Code apa isi responnya
+      debugPrint("=== FETCH PAYMENTS ===");
+      debugPrint("Deal ID: ${widget.data.id}");
+      debugPrint("Response: ${response.body}");
+      // ----------------------
+
       final data = jsonDecode(response.body);
       
       if (data['status'] == 'success') {
@@ -160,7 +167,13 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
       }
     } catch (e) {
       debugPrint("Error fetch payments: $e");
-      if (mounted) setState(() => _isLoadingPayments = false);
+      if (mounted) {
+        setState(() => _isLoadingPayments = false);
+        // Tampilkan pesan error di layar jika gagal
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error Pembayaran: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -1356,6 +1369,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
 
         const SizedBox(height: 24),
         
+        // TOMBOL INI MUNCUL UNTUK SEMUA ROLE (TES)
         SizedBox(
           width: double.infinity,
           height: 50,
@@ -1709,6 +1723,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
+  // --- TAB PEMBAYARAN DINAMIS ---
   Widget _buildTabPembayaran() {
     if (_isLoadingPayments) {
       return const Center(child: CircularProgressIndicator(color: AppColors.primary));
