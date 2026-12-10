@@ -100,6 +100,48 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     }
   }
 
+  // --- [FUNGSI BARU]: UBAH STATUS REVISI (OPEN <-> DONE) ---
+  Future<void> _toggleRevisionStatus(int revisionId, String currentStatus) async {
+    String newStatus = currentStatus.toLowerCase() == 'done' ? 'Open' : 'Done';
+
+    // 1. Optimistic UI (Ubah tampilan langsung tanpa nunggu server)
+    setState(() {
+      final index = _revisions.indexWhere((r) => r['id'].toString() == revisionId.toString());
+      if (index != -1) {
+        _revisions[index]['status'] = newStatus;
+      }
+    });
+
+    try {
+      // 2. Kirim ke database
+      final response = await http.post(
+        Uri.parse('http://localhost/brandcollab-app/backend/update_revision_status.php'),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "revision_id": revisionId,
+          "status": newStatus,
+        }),
+      );
+
+      if (response.statusCode != 200) throw Exception("Gagal koneksi");
+
+    } catch (e) {
+      debugPrint("Gagal update status revisi: $e");
+      // 3. Rollback jika gagal
+      if (mounted) {
+        setState(() {
+          final index = _revisions.indexWhere((r) => r['id'].toString() == revisionId.toString());
+          if (index != -1) {
+            _revisions[index]['status'] = currentStatus;
+          }
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal update status. Coba lagi.'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
   // --- FUNGSI UPDATE TAKS (CENTANG) ---
   Future<void> _toggleTask(int taskId, bool currentStatus) async {
     setState(() {
@@ -236,7 +278,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- [FUNGSI BARU]: TAMBAH REVISI (POP-UP) ---
+  // --- FUNGSI TAMBAH REVISI (POP-UP) ---
   void _showAddRevisionDialog() {
     final TextEditingController titleController = TextEditingController();
     final TextEditingController descController = TextEditingController();
@@ -304,7 +346,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
 
                       if (data['status'] == 'success') {
                         Navigator.pop(dialogContext);
-                        _fetchRevisions(); // Refresh list setelah ditambah
+                        _fetchRevisions(); 
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Revisi berhasil ditambahkan!'), backgroundColor: Colors.green),
                         );
@@ -1128,7 +1170,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- TAB REVISI DINAMIS (DENGAN TOMBOL TAMBAH) ---
+  // --- TAB REVISI DINAMIS (DENGAN FITUR KLIK STATUS) ---
   Widget _buildTabRevisi() {
     if (_isLoadingRevisions) {
       return const Center(child: CircularProgressIndicator(color: AppColors.primary));
@@ -1146,6 +1188,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
           )
         else
           ..._revisions.map((rev) {
+            int revId = int.tryParse(rev['id'].toString()) ?? 0;
             String status = rev['status'] ?? 'Open';
             Color statusColor = status.toLowerCase() == 'done' ? AppColors.mintGreen : AppColors.softYellow;
 
@@ -1166,10 +1209,14 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                       ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: statusColor, borderRadius: BorderRadius.circular(8)),
-                    child: Text(status, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  // Badge Status yang bisa diklik
+                  GestureDetector(
+                    onTap: () => _toggleRevisionStatus(revId, status),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(color: statusColor, borderRadius: BorderRadius.circular(8)),
+                      child: Text(status, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    ),
                   )
                 ],
               ),
@@ -1178,7 +1225,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
 
         const SizedBox(height: 16),
         
-        // --- TOMBOL TAMBAH REVISI BARU ---
         SizedBox(
           width: double.infinity,
           height: 50,
