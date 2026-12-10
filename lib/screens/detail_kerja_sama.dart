@@ -39,6 +39,10 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   List<Map<String, dynamic>> _activities = [];
   bool _isLoadingActivities = true;
 
+  // --- STATE UNTUK PEMBAYARAN DINAMIS ---
+  List<Map<String, dynamic>> _payments = [];
+  bool _isLoadingPayments = true;
+
   @override
   void initState() {
     super.initState();
@@ -52,7 +56,8 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     _loadRole();
     _fetchTasks(); 
     _fetchRevisions(); 
-    _fetchActivities(); // Panggil fungsi aktivitas
+    _fetchActivities(); 
+    _fetchPayments(); // Panggil fungsi pembayaran
   }
 
   Future<void> _loadRole() async {
@@ -135,6 +140,30 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     }
   }
 
+  // --- FUNGSI AMBIL PEMBAYARAN DARI DATABASE ---
+  Future<void> _fetchPayments() async {
+    try {
+      final response = await http.get(
+        Uri.parse('http://localhost/brandcollab-app/backend/get_payments.php?deal_id=${widget.data.id}')
+      );
+      final data = jsonDecode(response.body);
+      
+      if (data['status'] == 'success') {
+        if (mounted) {
+          setState(() {
+            _payments = List<Map<String, dynamic>>.from(data['data']);
+            _isLoadingPayments = false;
+          });
+        }
+      } else {
+        if (mounted) setState(() => _isLoadingPayments = false);
+      }
+    } catch (e) {
+      debugPrint("Error fetch payments: $e");
+      if (mounted) setState(() => _isLoadingPayments = false);
+    }
+  }
+
   // --- FUNGSI UBAH STATUS REVISI (OPEN <-> DONE) ---
   Future<void> _toggleRevisionStatus(int revisionId, String currentStatus) async {
     String newStatus = currentStatus.toLowerCase() == 'done' ? 'Open' : 'Done';
@@ -196,7 +225,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
       if (response.statusCode != 200) {
         throw Exception("Gagal update server");
       }
-      // Segarkan aktivitas jika ada perubahan taks
       _fetchActivities(); 
     } catch (e) {
       debugPrint("Gagal update task: $e");
@@ -282,7 +310,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                       if (data['status'] == 'success') {
                         Navigator.pop(dialogContext);
                         _fetchTasks(); 
-                        _fetchActivities(); // Segarkan aktivitas
+                        _fetchActivities(); 
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Tugas berhasil ditambahkan!'), backgroundColor: Colors.green),
                         );
@@ -382,7 +410,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                       if (data['status'] == 'success') {
                         Navigator.pop(dialogContext);
                         _fetchRevisions(); 
-                        _fetchActivities(); // Segarkan aktivitas
+                        _fetchActivities(); 
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Revisi berhasil ditambahkan!'), backgroundColor: Colors.green),
                         );
@@ -486,7 +514,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                           _sampleStatus = statusController.text.trim();
                           _sampleResi = resiController.text.trim().isEmpty ? '-' : resiController.text.trim();
                         });
-                        _fetchActivities(); // Segarkan aktivitas
+                        _fetchActivities(); 
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Data sample berhasil diupdate!'), backgroundColor: Colors.green),
                         );
@@ -516,11 +544,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
       },
     );
   }
-
-  final List<Map<String, dynamic>> _payments = [
-    {'title': 'DP 50%', 'nominal': 'Rp 1.750.000', 'status': 'Lunas', 'color': AppColors.mintGreen},
-    {'title': 'Pelunasan', 'nominal': 'Rp 1.750.000', 'status': 'Menunggu', 'color': AppColors.softYellow},
-  ];
 
   // --- FUNGSI RATING ---
   void _showRatingDialog() {
@@ -874,15 +897,10 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () {
-                    setState(() {
-                      _payments.add({
-                        'title': 'Pembayaran Baru',
-                        'nominal': 'Rp 500.000', 
-                        'status': 'Lunas',
-                        'color': AppColors.mintGreen
-                      });
-                    });
                     Navigator.pop(context); 
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Fitur Catat Pembayaran akan diintegrasikan dengan Midtrans.'), backgroundColor: Colors.orange),
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
@@ -1637,40 +1655,65 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
+  // --- TAB PEMBAYARAN DINAMIS ---
   Widget _buildTabPembayaran() {
+    if (_isLoadingPayments) {
+      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+    }
+
     return Column(
       children: [
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: _payments.length,
-            itemBuilder: (context, index) {
-              final pay = _payments[index];
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(pay['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        const SizedBox(height: 4),
-                        Text(pay['nominal'], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(color: pay['color'], borderRadius: BorderRadius.circular(8)),
-                      child: Text(pay['status'], style: const TextStyle(fontSize: 12, color: AppColors.textPrimary)),
-                    )
-                  ],
+          child: _payments.isEmpty
+              ? const Center(child: Text('Belum ada data pembayaran.', style: TextStyle(color: AppColors.textSecondary)))
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _payments.length,
+                  itemBuilder: (context, index) {
+                    final pay = _payments[index];
+                    
+                    // Format Nominal
+                    double amount = double.tryParse(pay['amount'].toString()) ?? 0.0;
+                    String formattedAmount = "Rp ${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}";
+                    
+                    // Format Status & Warna
+                    String status = pay['status'] ?? 'Pending';
+                    Color statusColor = AppColors.softYellow; // Default Pending
+                    if (status.toLowerCase() == 'lunas') statusColor = AppColors.mintGreen;
+                    if (status.toLowerCase() == 'gagal') statusColor = Colors.red.shade200;
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "Order ID: ${pay['midtrans_order_id'] ?? '-'}", 
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(formattedAmount, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(color: statusColor, borderRadius: BorderRadius.circular(8)),
+                            child: Text(status, style: const TextStyle(fontSize: 12, color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
+                          )
+                        ],
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
         Padding(
           padding: const EdgeInsets.all(16.0),
