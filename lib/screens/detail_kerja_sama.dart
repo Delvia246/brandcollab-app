@@ -897,8 +897,33 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  Widget _buildTabBrief() {
-    return const Center(child: Text('Detail Brief Campaign di sini', style: TextStyle(color: AppColors.textSecondary)));
+    Widget _buildTabBrief() {
+    // Ambil data dari database (jika kosong, otomatis jadi teks default)
+    String isiBrief = widget.data.campaignDesc;
+    if (isiBrief.isEmpty || isiBrief == 'null') {
+      isiBrief = 'Belum ada detail brief untuk campaign ini.';
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text('Campaign Brief', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary)),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white, 
+            borderRadius: BorderRadius.circular(12), 
+            border: Border.all(color: AppColors.border)
+          ),
+          child: Text(
+            isiBrief,
+            style: const TextStyle(fontSize: 14, color: AppColors.textPrimary, height: 1.6),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildTabSample() {

@@ -9,6 +9,9 @@ class KerjaSama {
   final String paymentStatus; 
   final String contentLink;
   final String contentStatus;
+  
+  // --- TAMBAHAN BARU UNTUK BRIEF ---
+  final String campaignDesc; 
 
   KerjaSama({
     required this.id, 
@@ -21,5 +24,8 @@ class KerjaSama {
     required this.paymentStatus,
     this.contentLink = '',
     this.contentStatus = 'Belum Submit',
+    
+    // --- TAMBAHAN BARU UNTUK BRIEF (Diberi default '' agar aman tidak error) ---
+    this.campaignDesc = '', 
   });
 }
