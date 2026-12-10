@@ -24,6 +24,10 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   int _currentRating = 0; 
   bool _isReviewed = false;
 
+  // --- STATE BARU UNTUK TAKS DINAMIS ---
+  List<Map<String, dynamic>> _tasks = [];
+  bool _isLoadingTasks = true;
+
   @override
   void initState() {
     super.initState();
@@ -32,6 +36,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     _dealStatus = widget.data.status;
     
     _loadRole();
+    _fetchTasks(); // <-- Ambil data taks dari database
   }
 
   Future<void> _loadRole() async {
@@ -42,19 +47,71 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     });
   }
 
+  // --- FUNGSI BARU: AMBIL TAKS DARI DATABASE ---
+  Future<void> _fetchTasks() async {
+    try {
+      final response = await http.get(
+        Uri.parse('http://localhost/brandcollab-app/backend/get_tasks.php?deal_id=${widget.data.id}')
+      );
+      final data = jsonDecode(response.body);
+      
+      if (data['status'] == 'success') {
+        if (mounted) {
+          setState(() {
+            _tasks = List<Map<String, dynamic>>.from(data['data']);
+            _isLoadingTasks = false;
+          });
+        }
+      } else {
+        if (mounted) setState(() => _isLoadingTasks = false);
+      }
+    } catch (e) {
+      debugPrint("Error fetch tasks: $e");
+      if (mounted) setState(() => _isLoadingTasks = false);
+    }
+  }
+
+  // --- FUNGSI BARU: UPDATE TAKS (CENTANG) ---
+  Future<void> _toggleTask(int taskId, bool currentStatus) async {
+    // 1. Ubah tampilan langsung (Optimistic UI) agar terasa cepat
+    setState(() {
+      final index = _tasks.indexWhere((t) => t['id'] == taskId);
+      if (index != -1) {
+        _tasks[index]['isDone'] = !currentStatus;
+      }
+    });
+
+    try {
+      // 2. Kirim perubahan ke database
+      await http.post(
+        Uri.parse('http://localhost/brandcollab-app/backend/update_task.php'),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "task_id": taskId,
+          "is_done": !currentStatus,
+        }),
+      );
+    } catch (e) {
+      debugPrint("Gagal update task: $e");
+      // Jika gagal, kembalikan ke status semula
+      if (mounted) {
+        setState(() {
+          final index = _tasks.indexWhere((t) => t['id'] == taskId);
+          if (index != -1) {
+            _tasks[index]['isDone'] = currentStatus;
+          }
+        });
+      }
+    }
+  }
+
   final List<Map<String, dynamic>> _payments = [
     {'title': 'DP 50%', 'nominal': 'Rp 1.750.000', 'status': 'Lunas', 'color': AppColors.mintGreen},
     {'title': 'Pelunasan', 'nominal': 'Rp 1.750.000', 'status': 'Menunggu', 'color': AppColors.softYellow},
   ];
 
-  final List<Map<String, dynamic>> _tasks = [
-    {'title': 'Upload draft video Tiktok 1', 'date': 'Hari ini, 18.00', 'isDone': true},
-    {'title': 'Kirim draft ke WhatsApp Brand', 'date': 'Besok, 10.00', 'isDone': false},
-    {'title': 'Laporan performa konten', 'date': 'Senin, 8 Des', 'isDone': false},
-  ];
-
   void _showRatingDialog() {
-    if (!mounted) return; // <-- TAMBAHAN
+    if (!mounted) return; 
     int tempRating = _currentRating == 0 ? 5 : _currentRating;
     TextEditingController commentController = TextEditingController();
 
@@ -120,7 +177,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   Future<void> _submitReview(int rating, String comment) async {
-    if (!mounted) return; // <-- TAMBAHAN
+    if (!mounted) return; 
     showDialog(context: context, barrierDismissible: false, builder: (c) => const Center(child: CircularProgressIndicator(color: AppColors.primary)));
     
     final prefs = await SharedPreferences.getInstance();
@@ -220,7 +277,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                         }),
                       );
 
-                      if (!mounted) return; // <-- PERBAIKAN: pakai mounted state widget utama
+                      if (!mounted) return; 
 
                       final data = jsonDecode(response.body);
                       
@@ -264,7 +321,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   Future<void> _reviewContent(int dealId, String action) async {
-    if (!mounted) return; // <-- TAMBAHAN
+    if (!mounted) return; 
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -330,7 +387,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
 
     if (confirm != true) return;
-    if (!mounted) return; // <-- TAMBAHAN PENGAMAN
+    if (!mounted) return; 
 
     showDialog(
       context: context,
@@ -741,12 +798,24 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     return const Center(child: Text('Status Sample Produk di sini', style: TextStyle(color: AppColors.textSecondary)));
   }
 
+  // --- TAB TAKS DINAMIS (SUDAH DIPERBARUI) ---
   Widget _buildTabTaks() {
+    if (_isLoadingTasks) {
+      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+    }
+    
+    if (_tasks.isEmpty) {
+      return const Center(child: Text('Belum ada tugas untuk kerja sama ini.', style: TextStyle(color: AppColors.textSecondary)));
+    }
+
     return ListView.builder(
       padding: const EdgeInsets.all(20),
       itemCount: _tasks.length,
       itemBuilder: (context, index) {
         final task = _tasks[index];
+        bool isDone = task['isDone'] == true;
+        int taskId = int.tryParse(task['id'].toString()) ?? 0;
+
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(16),
@@ -754,14 +823,10 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
           child: Row(
             children: [
               GestureDetector(
-                onTap: () {
-                  setState(() {
-                    _tasks[index]['isDone'] = !_tasks[index]['isDone'];
-                  });
-                },
+                onTap: () => _toggleTask(taskId, isDone),
                 child: Icon(
-                  task['isDone'] ? Icons.check_circle : Icons.radio_button_unchecked, 
-                  color: task['isDone'] ? AppColors.mintGreen : AppColors.border, 
+                  isDone ? Icons.check_circle : Icons.radio_button_unchecked, 
+                  color: isDone ? AppColors.mintGreen : AppColors.border, 
                   size: 24
                 ),
               ),
@@ -771,14 +836,14 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      task['title'], 
+                      task['title'] ?? 'Tugas', 
                       style: TextStyle(
                         fontWeight: FontWeight.bold, 
-                        decoration: task['isDone'] ? TextDecoration.lineThrough : null, 
-                        color: task['isDone'] ? AppColors.textSecondary : AppColors.textPrimary
+                        decoration: isDone ? TextDecoration.lineThrough : null, 
+                        color: isDone ? AppColors.textSecondary : AppColors.textPrimary
                       )
                     ),
-                    Text(task['date'], style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                    Text(task['date'] ?? '-', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
                   ],
                 ),
               )
