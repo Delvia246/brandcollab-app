@@ -382,7 +382,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- [FUNGSI BARU]: POP-UP INPUT RESI SAMPLE (KHUSUS BRAND) ---
+  // --- POP-UP INPUT RESI SAMPLE ---
   void _showInputResiDialog() {
     final TextEditingController statusController = TextEditingController(text: _sampleStatus == 'Belum Dikirim' ? 'Sudah Dikirim' : _sampleStatus);
     final TextEditingController resiController = TextEditingController(text: _sampleResi == '-' ? '' : _sampleResi);
@@ -490,7 +490,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     {'title': 'Pelunasan', 'nominal': 'Rp 1.750.000', 'status': 'Menunggu', 'color': AppColors.softYellow},
   ];
 
-  // --- FUNGSI RATING (TETAP UTUH) ---
+  // --- FUNGSI RATING ---
   void _showRatingDialog() {
     if (!mounted) return; 
     int tempRating = _currentRating == 0 ? 5 : _currentRating;
@@ -602,7 +602,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     }
   }
 
-  // --- FUNGSI SUBMIT KONTEN (TETAP UTUH) ---
+  // --- FUNGSI SUBMIT KONTEN ---
   Future<void> _submitContentLink(int dealId) async {
     final TextEditingController linkController = TextEditingController();
     bool isSubmitting = false;
@@ -1200,7 +1200,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- TAB SAMPLE DINAMIS (DENGAN FITUR INPUT RESI) ---
+  // --- TAB SAMPLE DINAMIS (TOMBOL SELALU MUNCUL UNTUK TES) ---
   Widget _buildTabSample() {
     bool isShipped = _sampleStatus.toLowerCase() != 'belum dikirim' && _sampleStatus != 'null' && _sampleStatus.isNotEmpty;
 
@@ -1246,23 +1246,22 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
           ),
         ),
 
-        // TOMBOL KHUSUS BRAND UNTUK MENGISI RESI
-        if (_myRole == 'Brand') ...[
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              onPressed: _showInputResiDialog,
-              icon: const Icon(Icons.edit_location_alt, color: Colors.white),
-              label: const Text('Input / Update Resi', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
+        const SizedBox(height: 24),
+        
+        // TOMBOL SELALU MUNCUL (Tanpa if (_myRole == 'Brand'))
+        SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: ElevatedButton.icon(
+            onPressed: _showInputResiDialog,
+            icon: const Icon(Icons.edit_location_alt, color: Colors.white),
+            label: const Text('Input / Update Resi', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
           ),
-        ]
+        ),
       ],
     );
   }
@@ -1341,7 +1340,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- TAB REVISI DINAMIS (DENGAN FITUR KLIK STATUS) ---
+  // --- TAB REVISI DINAMIS ---
   Widget _buildTabRevisi() {
     if (_isLoadingRevisions) {
       return const Center(child: CircularProgressIndicator(color: AppColors.primary));
