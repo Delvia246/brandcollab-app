@@ -1234,7 +1234,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- TAB SAMPLE DINAMIS (DENGAN FITUR INPUT RESI) ---
+  // --- TAB SAMPLE DINAMIS (VERSI TES: TOMBOL SELALU MUNCUL) ---
   Widget _buildTabSample() {
     bool isShipped = _sampleStatus.toLowerCase() != 'belum dikirim' && _sampleStatus != 'null' && _sampleStatus.isNotEmpty;
 
@@ -1280,23 +1280,22 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
           ),
         ),
 
-        // TOMBOL KHUSUS BRAND UNTUK MENGISI RESI
-        if (_myRole == 'Brand') ...[
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              onPressed: _showInputResiDialog,
-              icon: const Icon(Icons.edit_location_alt, color: Colors.white),
-              label: const Text('Input / Update Resi', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
+        const SizedBox(height: 24),
+        
+        // TOMBOL INI DIPAKSA MUNCUL UNTUK TES (TANPA CEK ROLE)
+        SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: ElevatedButton.icon(
+            onPressed: _showInputResiDialog,
+            icon: const Icon(Icons.edit_location_alt, color: Colors.white),
+            label: const Text('Input / Update Resi', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
           ),
-        ]
+        ),
       ],
     );
   }
