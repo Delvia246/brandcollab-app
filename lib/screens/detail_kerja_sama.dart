@@ -57,7 +57,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     _fetchTasks(); 
     _fetchRevisions(); 
     _fetchActivities(); 
-    _fetchPayments(); // Panggil fungsi pembayaran
+    _fetchPayments(); 
   }
 
   Future<void> _loadRole() async {
@@ -864,55 +864,112 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     }
   }
 
+  // --- POP-UP CATAT PEMBAYARAN (SUDAH BERFUNGSI) ---
   void _showCatatPembayaran(BuildContext context) {
+    final TextEditingController amountController = TextEditingController();
+    bool isSubmitting = false;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.primaryLight, 
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (context) {
-        return Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 20, right: 20, top: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)))),
-              const SizedBox(height: 20),
-              const Text('Catat Pembayaran', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primary)),
-              const SizedBox(height: 24),
-              const Text('Nominal*', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 14)),
-              const SizedBox(height: 8),
-              TextField(
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  prefixText: 'Rp  |  ',
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(context); 
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Fitur Catat Pembayaran akan diintegrasikan dengan Midtrans.'), backgroundColor: Colors.orange),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      builder: (modalContext) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 20, right: 20, top: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)))),
+                  const SizedBox(height: 20),
+                  const Text('Catat Pembayaran', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                  const SizedBox(height: 24),
+                  const Text('Nominal*', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 14)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: amountController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      prefixText: 'Rp  |  ',
+                      filled: true,
+                      fillColor: AppColors.surface,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    ),
                   ),
-                  child: const Text('Simpan dan tandai lunas', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: isSubmitting ? null : () async {
+                        String amountText = amountController.text.trim();
+                        if (amountText.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Nominal tidak boleh kosong!'), backgroundColor: Colors.red),
+                          );
+                          return;
+                        }
+                        
+                        double? amount = double.tryParse(amountText);
+                        if (amount == null || amount <= 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Nominal tidak valid!'), backgroundColor: Colors.red),
+                          );
+                          return;
+                        }
+
+                        setModalState(() => isSubmitting = true);
+
+                        try {
+                          final response = await http.post(
+                            Uri.parse('http://localhost/brandcollab-app/backend/add_payment.php'),
+                            headers: {"Content-Type": "application/json"},
+                            body: jsonEncode({
+                              "deal_id": widget.data.id,
+                              "amount": amount,
+                            }),
+                          );
+
+                          if (!mounted) return;
+                          Navigator.pop(modalContext); 
+                          
+                          final data = jsonDecode(response.body);
+                          if (data['status'] == 'success') {
+                            _fetchPayments(); 
+                            _fetchActivities(); 
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Pembayaran berhasil dicatat!'), backgroundColor: Colors.green),
+                            );
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+                            );
+                          }
+                        } catch (e) {
+                          if (!mounted) return;
+                          setModalState(() => isSubmitting = false);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+                          );
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        padding: const EdgeInsets.symmetric(vertical: 18),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: isSubmitting 
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        : const Text('Simpan dan tandai lunas', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
               ),
-              const SizedBox(height: 20),
-            ],
-          ),
+            );
+          }
         );
       },
     );
@@ -1252,7 +1309,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- TAB SAMPLE DINAMIS (VERSI TES: TOMBOL SELALU MUNCUL) ---
   Widget _buildTabSample() {
     bool isShipped = _sampleStatus.toLowerCase() != 'belum dikirim' && _sampleStatus != 'null' && _sampleStatus.isNotEmpty;
 
@@ -1300,7 +1356,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
 
         const SizedBox(height: 24),
         
-        // TOMBOL INI DIPAKSA MUNCUL UNTUK TES (TANPA CEK ROLE)
         SizedBox(
           width: double.infinity,
           height: 50,
@@ -1392,7 +1447,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- TAB REVISI DINAMIS ---
   Widget _buildTabRevisi() {
     if (_isLoadingRevisions) {
       return const Center(child: CircularProgressIndicator(color: AppColors.primary));
@@ -1655,7 +1709,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- TAB PEMBAYARAN DINAMIS ---
   Widget _buildTabPembayaran() {
     if (_isLoadingPayments) {
       return const Center(child: CircularProgressIndicator(color: AppColors.primary));
@@ -1672,13 +1725,11 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                   itemBuilder: (context, index) {
                     final pay = _payments[index];
                     
-                    // Format Nominal
                     double amount = double.tryParse(pay['amount'].toString()) ?? 0.0;
                     String formattedAmount = "Rp ${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}";
                     
-                    // Format Status & Warna
                     String status = pay['status'] ?? 'Pending';
-                    Color statusColor = AppColors.softYellow; // Default Pending
+                    Color statusColor = AppColors.softYellow;
                     if (status.toLowerCase() == 'lunas') statusColor = AppColors.mintGreen;
                     if (status.toLowerCase() == 'gagal') statusColor = Colors.red.shade200;
 
@@ -1734,7 +1785,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- TAB AKTIVITAS DINAMIS ---
   Widget _buildTabAktivitas() {
     if (_isLoadingActivities) {
       return const Center(child: CircularProgressIndicator(color: AppColors.primary));
@@ -1752,7 +1802,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
           )
         else
           ..._activities.map((act) {
-            // Tentukan ikon dan warna berdasarkan icon_type dari database
             IconData iconData = Icons.history;
             Color iconBgColor = AppColors.primary;
             String type = act['icon_type'] ?? 'task';
@@ -1771,10 +1820,9 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
               iconBgColor = Colors.purple;
             }
 
-            // Format tanggal sederhana dari created_at (Y-m-d H:i:s)
             String timeString = act['created_at'] ?? '';
             if (timeString.length >= 16) {
-              timeString = timeString.substring(0, 16); // Ambil Y-m-d H:i
+              timeString = timeString.substring(0, 16); 
             }
 
             return _buildTimelineItem(
