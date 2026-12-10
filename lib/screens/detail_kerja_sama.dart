@@ -24,7 +24,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   int _currentRating = 0; 
   bool _isReviewed = false;
 
-  // --- STATE BARU UNTUK TAKS DINAMIS ---
+  // --- STATE UNTUK TAKS DINAMIS ---
   List<Map<String, dynamic>> _tasks = [];
   bool _isLoadingTasks = true;
 
@@ -36,7 +36,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     _dealStatus = widget.data.status;
     
     _loadRole();
-    _fetchTasks(); // <-- Ambil data taks dari database
+    _fetchTasks(); 
   }
 
   Future<void> _loadRole() async {
@@ -47,7 +47,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     });
   }
 
-  // --- FUNGSI BARU: AMBIL TAKS DARI DATABASE ---
+  // --- FUNGSI AMBIL TAKS ---
   Future<void> _fetchTasks() async {
     try {
       final response = await http.get(
@@ -71,9 +71,8 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     }
   }
 
-  // --- FUNGSI BARU: UPDATE TAKS (CENTANG) ---
+  // --- FUNGSI UPDATE TAKS (CENTANG) ---
   Future<void> _toggleTask(int taskId, bool currentStatus) async {
-    // 1. Ubah tampilan langsung (Optimistic UI) agar terasa cepat
     setState(() {
       final index = _tasks.indexWhere((t) => t['id'] == taskId);
       if (index != -1) {
@@ -82,7 +81,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     });
 
     try {
-      // 2. Kirim perubahan ke database
       await http.post(
         Uri.parse('http://localhost/brandcollab-app/backend/update_task.php'),
         headers: {"Content-Type": "application/json"},
@@ -93,7 +91,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
       );
     } catch (e) {
       debugPrint("Gagal update task: $e");
-      // Jika gagal, kembalikan ke status semula
       if (mounted) {
         setState(() {
           final index = _tasks.indexWhere((t) => t['id'] == taskId);
@@ -105,11 +102,110 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     }
   }
 
+  // --- FUNGSI BARU: TAMBAH TAKS (POP-UP) ---
+  void _showAddTaskDialog() {
+    final TextEditingController titleController = TextEditingController();
+    final TextEditingController dateController = TextEditingController();
+    bool isSubmitting = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: const Text('Tambah Tugas Baru', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: titleController,
+                    decoration: InputDecoration(
+                      hintText: 'Contoh: Rekam video...',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: dateController,
+                    decoration: InputDecoration(
+                      hintText: 'Contoh: Besok, 10.00',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting ? null : () => Navigator.pop(dialogContext),
+                  child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+                ),
+                ElevatedButton(
+                  onPressed: isSubmitting ? null : () async {
+                    if (titleController.text.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Judul tugas tidak boleh kosong!'), backgroundColor: Colors.red),
+                      );
+                      return;
+                    }
+                    
+                    setDialogState(() => isSubmitting = true);
+
+                    try {
+                      final response = await http.post(
+                        Uri.parse('http://localhost/brandcollab-app/backend/add_task.php'),
+                        headers: {"Content-Type": "application/json"},
+                        body: jsonEncode({
+                          "deal_id": widget.data.id,
+                          "title": titleController.text.trim(),
+                          "due_date": dateController.text.trim().isEmpty ? '-' : dateController.text.trim(),
+                        }),
+                      );
+
+                      if (!mounted) return;
+                      final data = jsonDecode(response.body);
+
+                      if (data['status'] == 'success') {
+                        Navigator.pop(dialogContext);
+                        _fetchTasks(); // Refresh list setelah ditambah
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Tugas berhasil ditambahkan!'), backgroundColor: Colors.green),
+                        );
+                      } else {
+                        setDialogState(() => isSubmitting = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+                        );
+                      }
+                    } catch (e) {
+                      if (!mounted) return;
+                      setDialogState(() => isSubmitting = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                  child: isSubmitting 
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Text('Tambah', style: TextStyle(color: Colors.white)),
+                ),
+              ],
+            );
+          }
+        );
+      },
+    );
+  }
+
   final List<Map<String, dynamic>> _payments = [
     {'title': 'DP 50%', 'nominal': 'Rp 1.750.000', 'status': 'Lunas', 'color': AppColors.mintGreen},
     {'title': 'Pelunasan', 'nominal': 'Rp 1.750.000', 'status': 'Menunggu', 'color': AppColors.softYellow},
   ];
 
+  // --- FUNGSI RATING (TETAP UTUH) ---
   void _showRatingDialog() {
     if (!mounted) return; 
     int tempRating = _currentRating == 0 ? 5 : _currentRating;
@@ -221,6 +317,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     }
   }
 
+  // --- FUNGSI SUBMIT KONTEN (TETAP UTUH) ---
   Future<void> _submitContentLink(int dealId) async {
     final TextEditingController linkController = TextEditingController();
     bool isSubmitting = false;
@@ -798,7 +895,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     return const Center(child: Text('Status Sample Produk di sini', style: TextStyle(color: AppColors.textSecondary)));
   }
 
-  // --- TAB TAKS DINAMIS (SUDAH DIPERBARUI) ---
+  // --- TAB TAKS DINAMIS (DENGAN TOMBOL TAMBAH) ---
   Widget _buildTabTaks() {
     if (_isLoadingTasks) {
       return const Center(child: CircularProgressIndicator(color: AppColors.primary));
@@ -808,49 +905,65 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
       return const Center(child: Text('Belum ada tugas untuk kerja sama ini.', style: TextStyle(color: AppColors.textSecondary)));
     }
 
-    return ListView.builder(
+    return ListView(
       padding: const EdgeInsets.all(20),
-      itemCount: _tasks.length,
-      itemBuilder: (context, index) {
-        final task = _tasks[index];
-        bool isDone = task['isDone'] == true;
-        int taskId = int.tryParse(task['id'].toString()) ?? 0;
+      children: [
+        ..._tasks.map((task) {
+          bool isDone = task['isDone'] == true;
+          int taskId = int.tryParse(task['id'].toString()) ?? 0;
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
-          child: Row(
-            children: [
-              GestureDetector(
-                onTap: () => _toggleTask(taskId, isDone),
-                child: Icon(
-                  isDone ? Icons.check_circle : Icons.radio_button_unchecked, 
-                  color: isDone ? AppColors.mintGreen : AppColors.border, 
-                  size: 24
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+            child: Row(
+              children: [
+                GestureDetector(
+                  onTap: () => _toggleTask(taskId, isDone),
+                  child: Icon(
+                    isDone ? Icons.check_circle : Icons.radio_button_unchecked, 
+                    color: isDone ? AppColors.mintGreen : AppColors.border, 
+                    size: 24
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      task['title'] ?? 'Tugas', 
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold, 
-                        decoration: isDone ? TextDecoration.lineThrough : null, 
-                        color: isDone ? AppColors.textSecondary : AppColors.textPrimary
-                      )
-                    ),
-                    Text(task['date'] ?? '-', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                  ],
-                ),
-              )
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        task['title'] ?? 'Tugas', 
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold, 
+                          decoration: isDone ? TextDecoration.lineThrough : null, 
+                          color: isDone ? AppColors.textSecondary : AppColors.textPrimary
+                        )
+                      ),
+                      Text(task['date'] ?? '-', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                    ],
+                  ),
+                )
+              ],
+            ),
+          );
+        }).toList(),
+        
+        const SizedBox(height: 16),
+        // TOMBOL TAMBAH TAKS
+        SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: OutlinedButton.icon(
+            onPressed: _showAddTaskDialog,
+            icon: const Icon(Icons.add_task, color: AppColors.primary),
+            label: const Text('Tambah Tugas Baru', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: AppColors.primary, width: 2),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 
