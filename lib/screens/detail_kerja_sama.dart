@@ -28,7 +28,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   List<Map<String, dynamic>> _tasks = [];
   bool _isLoadingTasks = true;
 
-  // --- [TAMBAHAN BARU 1]: STATE UNTUK REVISI DINAMIS ---
+  // --- STATE UNTUK REVISI DINAMIS ---
   List<Map<String, dynamic>> _revisions = [];
   bool _isLoadingRevisions = true;
 
@@ -41,7 +41,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     
     _loadRole();
     _fetchTasks(); 
-    _fetchRevisions(); // --- [TAMBAHAN BARU 2]: PANGGIL FUNGSI REVISI ---
+    _fetchRevisions(); 
   }
 
   Future<void> _loadRole() async {
@@ -76,7 +76,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     }
   }
 
-  // --- [TAMBAHAN BARU 3]: FUNGSI AMBIL REVISI DARI DATABASE ---
+  // --- FUNGSI AMBIL REVISI DARI DATABASE ---
   Future<void> _fetchRevisions() async {
     try {
       final response = await http.get(
@@ -208,6 +208,105 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                         _fetchTasks(); 
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Tugas berhasil ditambahkan!'), backgroundColor: Colors.green),
+                        );
+                      } else {
+                        setDialogState(() => isSubmitting = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+                        );
+                      }
+                    } catch (e) {
+                      if (!mounted) return;
+                      setDialogState(() => isSubmitting = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                  child: isSubmitting 
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Text('Tambah', style: TextStyle(color: Colors.white)),
+                ),
+              ],
+            );
+          }
+        );
+      },
+    );
+  }
+
+  // --- [FUNGSI BARU]: TAMBAH REVISI (POP-UP) ---
+  void _showAddRevisionDialog() {
+    final TextEditingController titleController = TextEditingController();
+    final TextEditingController descController = TextEditingController();
+    bool isSubmitting = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: const Text('Tambah Revisi Baru', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: titleController,
+                    decoration: InputDecoration(
+                      hintText: 'Contoh: Revisi Warna...',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: descController,
+                    maxLines: 2,
+                    decoration: InputDecoration(
+                      hintText: 'Deskripsi (opsional)...',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting ? null : () => Navigator.pop(dialogContext),
+                  child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+                ),
+                ElevatedButton(
+                  onPressed: isSubmitting ? null : () async {
+                    if (titleController.text.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Judul revisi tidak boleh kosong!'), backgroundColor: Colors.red),
+                      );
+                      return;
+                    }
+                    
+                    setDialogState(() => isSubmitting = true);
+
+                    try {
+                      final response = await http.post(
+                        Uri.parse('http://localhost/brandcollab-app/backend/add_revision.php'),
+                        headers: {"Content-Type": "application/json"},
+                        body: jsonEncode({
+                          "deal_id": widget.data.id,
+                          "title": titleController.text.trim(),
+                          "description": descController.text.trim(),
+                        }),
+                      );
+
+                      if (!mounted) return;
+                      final data = jsonDecode(response.body);
+
+                      if (data['status'] == 'success') {
+                        Navigator.pop(dialogContext);
+                        _fetchRevisions(); // Refresh list setelah ditambah
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Revisi berhasil ditambahkan!'), backgroundColor: Colors.green),
                         );
                       } else {
                         setDialogState(() => isSubmitting = false);
@@ -924,7 +1023,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   Widget _buildTabBrief() {
-    // Ambil data dari database (jika kosong, otomatis jadi teks default)
     String isiBrief = widget.data.campaignDesc;
     if (isiBrief.isEmpty || isiBrief == 'null') {
       isiBrief = 'Belum ada detail brief untuk campaign ini.';
@@ -1030,7 +1128,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- [PERUBAHAN BARU]: TAB REVISI DINAMIS ---
+  // --- TAB REVISI DINAMIS (DENGAN TOMBOL TAMBAH) ---
   Widget _buildTabRevisi() {
     if (_isLoadingRevisions) {
       return const Center(child: CircularProgressIndicator(color: AppColors.primary));
@@ -1077,6 +1175,23 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
               ),
             );
           }).toList(),
+
+        const SizedBox(height: 16),
+        
+        // --- TOMBOL TAMBAH REVISI BARU ---
+        SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: OutlinedButton.icon(
+            onPressed: _showAddRevisionDialog,
+            icon: const Icon(Icons.add_comment, color: AppColors.primary),
+            label: const Text('Tambah Revisi Baru', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: AppColors.primary, width: 2),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+        ),
       ],
     );
   }
