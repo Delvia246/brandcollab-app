@@ -100,11 +100,10 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     }
   }
 
-  // --- [FUNGSI BARU]: UBAH STATUS REVISI (OPEN <-> DONE) ---
+  // --- FUNGSI UBAH STATUS REVISI (OPEN <-> DONE) ---
   Future<void> _toggleRevisionStatus(int revisionId, String currentStatus) async {
     String newStatus = currentStatus.toLowerCase() == 'done' ? 'Open' : 'Done';
 
-    // 1. Optimistic UI (Ubah tampilan langsung tanpa nunggu server)
     setState(() {
       final index = _revisions.indexWhere((r) => r['id'].toString() == revisionId.toString());
       if (index != -1) {
@@ -113,7 +112,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     });
 
     try {
-      // 2. Kirim ke database
       final response = await http.post(
         Uri.parse('http://localhost/brandcollab-app/backend/update_revision_status.php'),
         headers: {"Content-Type": "application/json"},
@@ -127,7 +125,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
 
     } catch (e) {
       debugPrint("Gagal update status revisi: $e");
-      // 3. Rollback jika gagal
       if (mounted) {
         setState(() {
           final index = _revisions.indexWhere((r) => r['id'].toString() == revisionId.toString());
@@ -1092,8 +1089,57 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
+  // --- TAB SAMPLE DINAMIS (HANYA INI YANG DIUBAH) ---
   Widget _buildTabSample() {
-    return const Center(child: Text('Status Sample Produk di sini', style: TextStyle(color: AppColors.textSecondary)));
+    String statusSample = widget.data.sampleStatus;
+    String resiSample = widget.data.sampleResi;
+
+    // Cek apakah sudah dikirim atau belum
+    bool isShipped = statusSample.toLowerCase() != 'belum dikirim' && statusSample != 'null' && statusSample.isNotEmpty;
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text('Status Sample Produk', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary)),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white, 
+            borderRadius: BorderRadius.circular(12), 
+            border: Border.all(color: AppColors.border)
+          ),
+          child: Column(
+            children: [
+              Icon(
+                isShipped ? Icons.local_shipping : Icons.inventory_2_outlined, 
+                size: 50, 
+                color: isShipped ? AppColors.mintGreen : Colors.grey,
+              ),
+              const SizedBox(height: 16),
+              
+              Text(
+                statusSample, 
+                style: TextStyle(
+                  fontSize: 16, 
+                  fontWeight: FontWeight.bold,
+                  color: isShipped ? AppColors.primary : Colors.grey
+                ),
+              ),
+              
+              const SizedBox(height: 8),
+              
+              Text(
+                isShipped ? 'Nomor Resi: $resiSample' : 'Brand belum mengirimkan sample untuk campaign ini.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildTabTaks() {
@@ -1209,7 +1255,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                       ],
                     ),
                   ),
-                  // Badge Status yang bisa diklik
                   GestureDetector(
                     onTap: () => _toggleRevisionStatus(revId, status),
                     child: Container(

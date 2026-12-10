@@ -13,6 +13,10 @@ class KerjaSama {
   // --- TAMBAHAN BARU UNTUK BRIEF ---
   final String campaignDesc; 
 
+  // --- TAMBAHAN BARU UNTUK SAMPLE ---
+  final String sampleStatus;
+  final String sampleResi;
+
   KerjaSama({
     required this.id, 
     required this.brandName,
@@ -25,7 +29,11 @@ class KerjaSama {
     this.contentLink = '',
     this.contentStatus = 'Belum Submit',
     
-    // --- TAMBAHAN BARU UNTUK BRIEF (Diberi default '' agar aman tidak error) ---
+    // --- TAMBAHAN BARU UNTUK BRIEF ---
     this.campaignDesc = '', 
+    
+    // --- TAMBAHAN BARU UNTUK SAMPLE (Diberi nilai default agar aman) ---
+    this.sampleStatus = 'Belum Dikirim',
+    this.sampleResi = '-',
   });
 }
