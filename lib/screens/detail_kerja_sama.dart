@@ -19,7 +19,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   late String _contentStatus;
   late String _dealStatus; 
   
-  // --- STATE UNTUK SAMPLE (AGAR BISA UPDATE TANPA RESTART) ---
   late String _sampleStatus;
   late String _sampleResi;
   
@@ -36,6 +35,10 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   List<Map<String, dynamic>> _revisions = [];
   bool _isLoadingRevisions = true;
 
+  // --- STATE UNTUK AKTIVITAS DINAMIS ---
+  List<Map<String, dynamic>> _activities = [];
+  bool _isLoadingActivities = true;
+
   @override
   void initState() {
     super.initState();
@@ -43,13 +46,13 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     _contentStatus = widget.data.contentStatus;
     _dealStatus = widget.data.status;
     
-    // Inisialisasi state sample dari widget data
     _sampleStatus = widget.data.sampleStatus;
     _sampleResi = widget.data.sampleResi;
     
     _loadRole();
     _fetchTasks(); 
     _fetchRevisions(); 
+    _fetchActivities(); // Panggil fungsi aktivitas
   }
 
   Future<void> _loadRole() async {
@@ -105,6 +108,30 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     } catch (e) {
       debugPrint("Error fetch revisions: $e");
       if (mounted) setState(() => _isLoadingRevisions = false);
+    }
+  }
+
+  // --- FUNGSI AMBIL AKTIVITAS DARI DATABASE ---
+  Future<void> _fetchActivities() async {
+    try {
+      final response = await http.get(
+        Uri.parse('http://localhost/brandcollab-app/backend/get_activities.php?deal_id=${widget.data.id}')
+      );
+      final data = jsonDecode(response.body);
+      
+      if (data['status'] == 'success') {
+        if (mounted) {
+          setState(() {
+            _activities = List<Map<String, dynamic>>.from(data['data']);
+            _isLoadingActivities = false;
+          });
+        }
+      } else {
+        if (mounted) setState(() => _isLoadingActivities = false);
+      }
+    } catch (e) {
+      debugPrint("Error fetch activities: $e");
+      if (mounted) setState(() => _isLoadingActivities = false);
     }
   }
 
@@ -169,6 +196,8 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
       if (response.statusCode != 200) {
         throw Exception("Gagal update server");
       }
+      // Segarkan aktivitas jika ada perubahan taks
+      _fetchActivities(); 
     } catch (e) {
       debugPrint("Gagal update task: $e");
       if (mounted) {
@@ -253,6 +282,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                       if (data['status'] == 'success') {
                         Navigator.pop(dialogContext);
                         _fetchTasks(); 
+                        _fetchActivities(); // Segarkan aktivitas
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Tugas berhasil ditambahkan!'), backgroundColor: Colors.green),
                         );
@@ -352,6 +382,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                       if (data['status'] == 'success') {
                         Navigator.pop(dialogContext);
                         _fetchRevisions(); 
+                        _fetchActivities(); // Segarkan aktivitas
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Revisi berhasil ditambahkan!'), backgroundColor: Colors.green),
                         );
@@ -455,6 +486,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                           _sampleStatus = statusController.text.trim();
                           _sampleResi = resiController.text.trim().isEmpty ? '-' : resiController.text.trim();
                         });
+                        _fetchActivities(); // Segarkan aktivitas
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Data sample berhasil diupdate!'), backgroundColor: Colors.green),
                         );
@@ -669,6 +701,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                           _contentLink = url;
                           _contentStatus = 'Menunggu Review';
                         });
+                        _fetchActivities();
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Link berhasil disubmit!'), backgroundColor: Colors.green),
                         );
@@ -733,6 +766,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
             _contentStatus = 'Revisi';
           }
         });
+        _fetchActivities();
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(data['message']), backgroundColor: Colors.green),
@@ -1200,7 +1234,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-  // --- TAB SAMPLE DINAMIS (TOMBOL SELALU MUNCUL UNTUK TES) ---
+  // --- TAB SAMPLE DINAMIS (DENGAN FITUR INPUT RESI) ---
   Widget _buildTabSample() {
     bool isShipped = _sampleStatus.toLowerCase() != 'belum dikirim' && _sampleStatus != 'null' && _sampleStatus.isNotEmpty;
 
@@ -1246,22 +1280,23 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
           ),
         ),
 
-        const SizedBox(height: 24),
-        
-        // TOMBOL SELALU MUNCUL (Tanpa if (_myRole == 'Brand'))
-        SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton.icon(
-            onPressed: _showInputResiDialog,
-            icon: const Icon(Icons.edit_location_alt, color: Colors.white),
-            label: const Text('Input / Update Resi', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        // TOMBOL KHUSUS BRAND UNTUK MENGISI RESI
+        if (_myRole == 'Brand') ...[
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: ElevatedButton.icon(
+              onPressed: _showInputResiDialog,
+              icon: const Icon(Icons.edit_location_alt, color: Colors.white),
+              label: const Text('Input / Update Resi', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
             ),
           ),
-        ),
+        ]
       ],
     );
   }
@@ -1657,12 +1692,59 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
+  // --- TAB AKTIVITAS DINAMIS ---
   Widget _buildTabAktivitas() {
+    if (_isLoadingActivities) {
+      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+    }
+
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       children: [
-        _buildTimelineItem(title: 'Taks selesai', desc: 'Revisi ke-1 ditandai selesai.', time: '5 jam yg lalu', color: AppColors.mintGreen, icon: Icons.check, iconColor: Colors.white),
-        _buildTimelineItem(title: 'Pembayaran dicatat', desc: 'DP 50% Rp 1.750.000', time: '23 Nov', color: AppColors.mintGreen, icon: Icons.receipt_long, iconColor: Colors.white, isLast: true),
+        if (_activities.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(
+              child: Text('Belum ada aktivitas untuk kerja sama ini.', style: TextStyle(color: AppColors.textSecondary)),
+            ),
+          )
+        else
+          ..._activities.map((act) {
+            // Tentukan ikon dan warna berdasarkan icon_type dari database
+            IconData iconData = Icons.history;
+            Color iconBgColor = AppColors.primary;
+            String type = act['icon_type'] ?? 'task';
+
+            if (type == 'task') {
+              iconData = Icons.check;
+              iconBgColor = AppColors.mintGreen;
+            } else if (type == 'sample') {
+              iconData = Icons.local_shipping;
+              iconBgColor = Colors.blue;
+            } else if (type == 'revision') {
+              iconData = Icons.edit;
+              iconBgColor = Colors.orange;
+            } else if (type == 'payment') {
+              iconData = Icons.receipt_long;
+              iconBgColor = Colors.purple;
+            }
+
+            // Format tanggal sederhana dari created_at (Y-m-d H:i:s)
+            String timeString = act['created_at'] ?? '';
+            if (timeString.length >= 16) {
+              timeString = timeString.substring(0, 16); // Ambil Y-m-d H:i
+            }
+
+            return _buildTimelineItem(
+              title: act['title'] ?? 'Aktivitas',
+              desc: act['description'] ?? '-',
+              time: timeString,
+              color: iconBgColor,
+              icon: iconData,
+              iconColor: Colors.white,
+              isLast: act == _activities.last,
+            );
+          }).toList(),
       ],
     );
   }
