@@ -28,6 +28,10 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   List<Map<String, dynamic>> _tasks = [];
   bool _isLoadingTasks = true;
 
+  // --- [TAMBAHAN BARU 1]: STATE UNTUK REVISI DINAMIS ---
+  List<Map<String, dynamic>> _revisions = [];
+  bool _isLoadingRevisions = true;
+
   @override
   void initState() {
     super.initState();
@@ -37,6 +41,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     
     _loadRole();
     _fetchTasks(); 
+    _fetchRevisions(); // --- [TAMBAHAN BARU 2]: PANGGIL FUNGSI REVISI ---
   }
 
   Future<void> _loadRole() async {
@@ -71,9 +76,32 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     }
   }
 
+  // --- [TAMBAHAN BARU 3]: FUNGSI AMBIL REVISI DARI DATABASE ---
+  Future<void> _fetchRevisions() async {
+    try {
+      final response = await http.get(
+        Uri.parse('http://localhost/brandcollab-app/backend/get_revisions.php?deal_id=${widget.data.id}')
+      );
+      final data = jsonDecode(response.body);
+      
+      if (data['status'] == 'success') {
+        if (mounted) {
+          setState(() {
+            _revisions = List<Map<String, dynamic>>.from(data['data']);
+            _isLoadingRevisions = false;
+          });
+        }
+      } else {
+        if (mounted) setState(() => _isLoadingRevisions = false);
+      }
+    } catch (e) {
+      debugPrint("Error fetch revisions: $e");
+      if (mounted) setState(() => _isLoadingRevisions = false);
+    }
+  }
+
   // --- FUNGSI UPDATE TAKS (CENTANG) ---
   Future<void> _toggleTask(int taskId, bool currentStatus) async {
-    // 1. Ubah tampilan langsung (Optimistic UI) agar responsif
     setState(() {
       final index = _tasks.indexWhere((t) => t['id'].toString() == taskId.toString());
       if (index != -1) {
@@ -82,7 +110,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     });
 
     try {
-      // 2. Kirim ke database (angka 1 atau 0)
       final response = await http.post(
         Uri.parse('http://localhost/brandcollab-app/backend/update_task.php'),
         headers: {"Content-Type": "application/json"},
@@ -97,7 +124,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
       }
     } catch (e) {
       debugPrint("Gagal update task: $e");
-      // 3. Jika gagal koneksi, kembalikan ke status semula (Rollback)
       if (mounted) {
         setState(() {
           final index = _tasks.indexWhere((t) => t['id'].toString() == taskId.toString());
@@ -179,7 +205,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
 
                       if (data['status'] == 'success') {
                         Navigator.pop(dialogContext);
-                        _fetchTasks(); // Refresh list setelah ditambah
+                        _fetchTasks(); 
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Tugas berhasil ditambahkan!'), backgroundColor: Colors.green),
                         );
@@ -897,7 +923,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
-    Widget _buildTabBrief() {
+  Widget _buildTabBrief() {
     // Ambil data dari database (jika kosong, otomatis jadi teks default)
     String isiBrief = widget.data.campaignDesc;
     if (isiBrief.isEmpty || isiBrief == 'null') {
@@ -930,7 +956,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     return const Center(child: Text('Status Sample Produk di sini', style: TextStyle(color: AppColors.textSecondary)));
   }
 
-  // --- TAB TAKS DINAMIS (FINAL FIX LOGIKA CENTANG) ---
   Widget _buildTabTaks() {
     if (_isLoadingTasks) {
       return const Center(child: CircularProgressIndicator(color: AppColors.primary));
@@ -939,7 +964,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        // Jika kosong, tampilkan teks di dalam ListView
         if (_tasks.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 40),
@@ -947,10 +971,8 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
               child: Text('Belum ada tugas untuk kerja sama ini.', style: TextStyle(color: AppColors.textSecondary)),
             ),
           )
-        // Jika ada, tampilkan listnya
         else
           ..._tasks.map((task) {
-            // PERBAIKAN UTAMA: Deteksi angka 1 (Integer) dan "1" (String) dari MySQL
             bool isDone = (task['is_done'] == 1 || task['is_done'] == '1' || task['is_done'] == true);
             int taskId = int.tryParse(task['id'].toString()) ?? 0;
 
@@ -991,7 +1013,6 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
           }).toList(),
           
         const SizedBox(height: 16),
-        // TOMBOL TAMBAH TAKS (SELALU MUNCUL DI PALING BAWAH)
         SizedBox(
           width: double.infinity,
           height: 50,
@@ -1009,39 +1030,54 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
     );
   }
 
+  // --- [PERUBAHAN BARU]: TAB REVISI DINAMIS ---
   Widget _buildTabRevisi() {
+    if (_isLoadingRevisions) {
+      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+    }
+
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        _buildRevisiItem('Revisi ke-1', 'Hook dipotong jadi 3 detik', 'Done', AppColors.mintGreen),
-        _buildRevisiItem('Revisi ke-2', 'Ganti musik latar bebas royalti', 'Open', AppColors.softYellow),
-      ],
-    );
-  }
-
-  Widget _buildRevisiItem(String title, String desc, String status, Color statusColor) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              const SizedBox(height: 4),
-              Text(desc, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-            ],
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: statusColor, borderRadius: BorderRadius.circular(8)),
-            child: Text(status, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+        if (_revisions.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(
+              child: Text('Belum ada revisi untuk kerja sama ini.', style: TextStyle(color: AppColors.textSecondary)),
+            ),
           )
-        ],
-      ),
+        else
+          ..._revisions.map((rev) {
+            String status = rev['status'] ?? 'Open';
+            Color statusColor = status.toLowerCase() == 'done' ? AppColors.mintGreen : AppColors.softYellow;
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(rev['title'] ?? 'Revisi', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        const SizedBox(height: 4),
+                        Text(rev['description'] ?? '-', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: statusColor, borderRadius: BorderRadius.circular(8)),
+                    child: Text(status, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  )
+                ],
+              ),
+            );
+          }).toList(),
+      ],
     );
   }
 
