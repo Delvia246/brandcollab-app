@@ -90,6 +90,7 @@ class _PageProfilState extends State<PageProfil> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        automaticallyImplyLeading: false, // <--- TAMBAHAN: Menghilangkan tombol Back otomatis
         title: const Text('Profil', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18)),
         backgroundColor: AppColors.background,
         elevation: 0,
