@@ -256,7 +256,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   // --- FUNGSI TAMBAH TAKS (POP-UP) ---
-  void _showAddTaskDialog() {
+   void _showAddTaskDialog() {
     final TextEditingController titleController = TextEditingController();
     final TextEditingController dateController = TextEditingController();
     bool isSubmitting = false;
@@ -321,24 +321,36 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                       final data = jsonDecode(response.body);
 
                       if (data['status'] == 'success') {
-                        Navigator.pop(dialogContext);
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext);
+                        }
                         _fetchTasks(); 
                         _fetchActivities(); 
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Tugas berhasil ditambahkan!'), backgroundColor: Colors.green),
-                        );
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            const SnackBar(content: Text('Tugas berhasil ditambahkan!'), backgroundColor: Colors.green),
+                          );
+                        }
                       } else {
-                        setDialogState(() => isSubmitting = false);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
-                        );
+                        if (dialogContext.mounted) {
+                          setDialogState(() => isSubmitting = false);
+                        }
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+                          );
+                        }
                       }
                     } catch (e) {
                       if (!mounted) return;
-                      setDialogState(() => isSubmitting = false);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
-                      );
+                      if (dialogContext.mounted) {
+                        setDialogState(() => isSubmitting = false);
+                      }
+                      if (mounted) {
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+                        );
+                      }
                     }
                   },
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
@@ -355,7 +367,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   // --- FUNGSI TAMBAH REVISI (POP-UP) ---
-  void _showAddRevisionDialog() {
+    void _showAddRevisionDialog() {
     final TextEditingController titleController = TextEditingController();
     final TextEditingController descController = TextEditingController();
     bool isSubmitting = false;
@@ -421,24 +433,36 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                       final data = jsonDecode(response.body);
 
                       if (data['status'] == 'success') {
-                        Navigator.pop(dialogContext);
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext);
+                        }
                         _fetchRevisions(); 
                         _fetchActivities(); 
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Revisi berhasil ditambahkan!'), backgroundColor: Colors.green),
-                        );
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            const SnackBar(content: Text('Revisi berhasil ditambahkan!'), backgroundColor: Colors.green),
+                          );
+                        }
                       } else {
-                        setDialogState(() => isSubmitting = false);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
-                        );
+                        if (dialogContext.mounted) {
+                          setDialogState(() => isSubmitting = false);
+                        }
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+                          );
+                        }
                       }
                     } catch (e) {
                       if (!mounted) return;
-                      setDialogState(() => isSubmitting = false);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
-                      );
+                      if (dialogContext.mounted) {
+                        setDialogState(() => isSubmitting = false);
+                      }
+                      if (mounted) {
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+                        );
+                      }
                     }
                   },
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
@@ -455,7 +479,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   // --- POP-UP INPUT RESI SAMPLE ---
-  void _showInputResiDialog() {
+    void _showInputResiDialog() {
     final TextEditingController statusController = TextEditingController(text: _sampleStatus == 'Belum Dikirim' ? 'Sudah Dikirim' : _sampleStatus);
     final TextEditingController resiController = TextEditingController(text: _sampleResi == '-' ? '' : _sampleResi);
     bool isSubmitting = false;
@@ -522,27 +546,39 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                       final data = jsonDecode(response.body);
 
                       if (data['status'] == 'success') {
-                        Navigator.pop(dialogContext);
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext);
+                        }
                         setState(() {
                           _sampleStatus = statusController.text.trim();
                           _sampleResi = resiController.text.trim().isEmpty ? '-' : resiController.text.trim();
                         });
                         _fetchActivities(); 
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Data sample berhasil diupdate!'), backgroundColor: Colors.green),
-                        );
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            const SnackBar(content: Text('Data sample berhasil diupdate!'), backgroundColor: Colors.green),
+                          );
+                        }
                       } else {
-                        setDialogState(() => isSubmitting = false);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
-                        );
+                        if (dialogContext.mounted) {
+                          setDialogState(() => isSubmitting = false);
+                        }
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+                          );
+                        }
                       }
                     } catch (e) {
                       if (!mounted) return;
-                      setDialogState(() => isSubmitting = false);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
-                      );
+                      if (dialogContext.mounted) {
+                        setDialogState(() => isSubmitting = false);
+                      }
+                      if (mounted) {
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+                        );
+                      }
                     }
                   },
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
@@ -611,7 +647,9 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                 ),
                 ElevatedButton(
                   onPressed: () async {
-                    Navigator.pop(dialogContext); 
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext); 
+                    }
                     await _submitReview(tempRating, commentController.text);
                   },
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
@@ -671,7 +709,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   // --- FUNGSI SUBMIT KONTEN ---
-  Future<void> _submitContentLink(int dealId) async {
+    Future<void> _submitContentLink(int dealId) async {
     final TextEditingController linkController = TextEditingController();
     bool isSubmitting = false;
 
@@ -732,27 +770,39 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                       final data = jsonDecode(response.body);
                       
                       if (data['status'] == 'success') {
-                        Navigator.pop(dialogContext); 
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext); 
+                        }
                         setState(() {
                           _contentLink = url;
                           _contentStatus = 'Menunggu Review';
                         });
                         _fetchActivities();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Link berhasil disubmit!'), backgroundColor: Colors.green),
-                        );
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            const SnackBar(content: Text('Link berhasil disubmit!'), backgroundColor: Colors.green),
+                          );
+                        }
                       } else {
-                        setStateDialog(() => isSubmitting = false);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
-                        );
+                        if (dialogContext.mounted) {
+                          setStateDialog(() => isSubmitting = false);
+                        }
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+                          );
+                        }
                       }
                     } catch (e) {
                       if (!mounted) return; 
-                      setStateDialog(() => isSubmitting = false);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
-                      );
+                      if (dialogContext.mounted) {
+                        setStateDialog(() => isSubmitting = false);
+                      }
+                      if (mounted) {
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+                        );
+                      }
                     }
                   },
                   style: ElevatedButton.styleFrom(
@@ -878,7 +928,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
   }
 
   // --- POP-UP CATAT PEMBAYARAN (SUDAH BERFUNGSI) ---
-  void _showCatatPembayaran(BuildContext context) {
+    void _showCatatPembayaran(BuildContext context) {
     final TextEditingController amountController = TextEditingController();
     bool isSubmitting = false;
 
@@ -946,26 +996,36 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                           );
 
                           if (!mounted) return;
-                          Navigator.pop(modalContext); 
+                          if (modalContext.mounted) {
+                            Navigator.pop(modalContext); 
+                          }
                           
                           final data = jsonDecode(response.body);
                           if (data['status'] == 'success') {
                             _fetchPayments(); 
                             _fetchActivities(); 
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Pembayaran berhasil dicatat!'), backgroundColor: Colors.green),
-                            );
+                            if (mounted) {
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                const SnackBar(content: Text('Pembayaran berhasil dicatat!'), backgroundColor: Colors.green),
+                              );
+                            }
                           } else {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
-                            );
+                            if (mounted) {
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                SnackBar(content: Text(data['message']), backgroundColor: Colors.red),
+                              );
+                            }
                           }
                         } catch (e) {
                           if (!mounted) return;
-                          setModalState(() => isSubmitting = false);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
-                          );
+                          if (modalContext.mounted) {
+                            setModalState(() => isSubmitting = false);
+                          }
+                          if (mounted) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(content: Text('Gagal terhubung ke server.'), backgroundColor: Colors.red),
+                            );
+                          }
                         }
                       },
                       style: ElevatedButton.styleFrom(
@@ -1441,7 +1501,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                 ],
               ),
             );
-          }).toList(),
+          }),
           
         const SizedBox(height: 16),
         SizedBox(
@@ -1510,7 +1570,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
                 ],
               ),
             );
-          }).toList(),
+          }),
 
         const SizedBox(height: 16),
         
@@ -1849,7 +1909,7 @@ class _DetailKerjaSamaState extends State<DetailKerjaSama> {
               iconColor: Colors.white,
               isLast: act == _activities.last,
             );
-          }).toList(),
+          }),
       ],
     );
   }

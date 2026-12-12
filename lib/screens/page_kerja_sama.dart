@@ -73,7 +73,7 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
         });
       }
     } catch (e) {
-      print("Error mengambil data: $e");
+      debugPrint("Error mengambil data: $e");
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -165,7 +165,7 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
       );
       _fetchDeals();
     } catch (e) {
-      print("Error action: $e");
+      debugPrint("Error action: $e");
     }
   }
 
@@ -344,7 +344,7 @@ class _PageKerjaSamaState extends State<PageKerjaSama> {
               children: [
                 Text('${displayedData.length} Kerja sama', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                 const Spacer(),
-                const Text('Urut: paling mendesak', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                const Text('Urut: paling mendesak', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                 const Icon(Icons.keyboard_arrow_down, size: 16, color: AppColors.textSecondary),
               ],
             ),

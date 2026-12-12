@@ -37,7 +37,7 @@ class _DetailPendapatanScreenState extends State<DetailPendapatanScreen> {
       result = str[i] + result;
       count++;
       if (count == 3 && i != 0) {
-        result = '.' + result;
+        result = '.$result';
         count = 0;
       }
     }

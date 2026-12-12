@@ -118,7 +118,7 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
       }
     } catch (e) {
       setState(() => _isLoading = false);
-      print("Error fetch pembayaran: $e");
+      debugPrint("Error fetch pembayaran: $e");
     }
   }
 
@@ -146,7 +146,7 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
       result = str[i] + result;
       count++;
       if (count == 3 && i != 0) {
-        result = '.' + result;
+        result = '.$result';
         count = 0;
       }
     }
@@ -409,7 +409,7 @@ class PagePembayaranState extends State<PagePembayaran> with WidgetsBindingObser
             else if (filteredPayments.isEmpty)
               const Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(40.0),
+                  padding: EdgeInsets.all(40.0),
                   child: Text('Tidak ada data pembayaran.', style: TextStyle(color: AppColors.textSecondary)),
                 ),
               )

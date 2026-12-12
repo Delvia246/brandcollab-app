@@ -67,7 +67,7 @@ class _PageKalenderState extends State<PageKalender> {
       }
     } catch (e) {
       setState(() => _isLoading = false);
-      print("Error fetch calendar: $e");
+      debugPrint("Error fetch calendar: $e");
     }
   }
 

@@ -89,7 +89,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
       }
     } catch (e) {
       setState(() => _isLoading = false);
-      print("Error fetch notifikasi: $e");
+      debugPrint("Error fetch notifikasi: $e");
     }
   }
 
