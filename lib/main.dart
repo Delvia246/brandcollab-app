@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart'; // <--- TAMBAHAN: Import untuk animasi iOS
 import 'package:flutter/foundation.dart'; 
 import 'screens/splash_screen.dart';
 import 'utils/app_colors.dart';
@@ -12,6 +13,9 @@ class BrandCollabApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 1. DETEKSI OS
+    final TargetPlatform platform = defaultTargetPlatform;
+    
     return MaterialApp(
       title: 'BrandCollab',
       debugShowCheckedModeBanner: false,
@@ -19,11 +23,31 @@ class BrandCollabApp extends StatelessWidget {
         primaryColor: AppColors.primary,
         scaffoldBackgroundColor: AppColors.background,
         useMaterial3: true, 
+        
+        // 2. ADAPTIF UI
+        platform: platform,
+        
+        // Animasi transisi halaman
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: ZoomPageTransitionsBuilder(),
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+          },
+        ),
       ),
       builder: (context, child) {
-        if (kIsWeb) {
+        // 3. BINGKAI HP
+        final bool isDesktopOrWeb = kIsWeb || 
+            platform == TargetPlatform.macOS || 
+            platform == TargetPlatform.windows || 
+            platform == TargetPlatform.linux;
+
+        if (isDesktopOrWeb) {
           final screenSize = MediaQuery.of(context).size;
           double frameHeight = 850; 
+          
           if (screenSize.height < 900) {
             frameHeight = screenSize.height * 0.9; 
           }
@@ -39,7 +63,7 @@ class BrandCollabApp extends StatelessWidget {
                 borderRadius: BorderRadius.circular(45), 
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.15), // <-- SUDAH DIPERBAIKI
+                    color: Colors.black.withValues(alpha: 0.15),
                     blurRadius: 30,
                     spreadRadius: 5,
                     offset: const Offset(0, 10), 
